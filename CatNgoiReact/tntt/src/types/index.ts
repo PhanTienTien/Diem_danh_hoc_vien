@@ -65,6 +65,7 @@ export interface Student {
   id: number;
   studentCode: string;
   qrCode: string;
+  christianName?: string;
   fullName: string;
   dateOfBirth?: string;
   parentPhone?: string;
@@ -75,6 +76,8 @@ export interface Student {
 }
 
 export interface CreateStudentRequest {
+  studentCode: string;
+  christianName?: string;
   fullName: string;
   dateOfBirth: string;
   parentPhone: string;
@@ -83,6 +86,8 @@ export interface CreateStudentRequest {
 }
 
 export interface UpdateStudentRequest {
+  studentCode?: string;
+  christianName?: string;
   fullName?: string;
   dateOfBirth?: string;
   parentPhone?: string;

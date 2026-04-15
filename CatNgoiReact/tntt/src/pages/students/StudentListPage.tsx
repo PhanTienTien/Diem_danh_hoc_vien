@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { studentService } from '../../services/studentService';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
@@ -6,8 +6,9 @@ import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
-import { Search, Plus, Edit, Trash2, QrCode, Eye } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, QrCode, Eye, RefreshCw, Download } from 'lucide-react';
 import type { Student, CreateStudentRequest, UpdateStudentRequest, StudentStatus } from '../../types';
+import QRCode from 'qrcode';
 
 export const StudentListPage: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -76,6 +77,61 @@ export const StudentListPage: React.FC = () => {
       loadStudents();
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi xóa học sinh');
+    }
+  };
+
+  const handleDownloadQR = async (student: Student) => {
+    try {
+      // Generate QR code as data URL
+      const qrDataUrl = await QRCode.toDataURL(student.qrCode, {
+        width: 400,
+        margin: 2,
+        color: {
+          dark: '#000000',
+          light: '#ffffff',
+        },
+      });
+
+      // Create a canvas to add text below the QR code
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const img = new Image();
+      img.onload = () => {
+        // Set canvas size (QR + space for text)
+        canvas.width = 400;
+        canvas.height = 480; // 400 for QR + 80 for text
+
+        // Fill white background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw QR code
+        ctx.drawImage(img, 0, 0, 400, 400);
+
+        // Add student info text
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 16px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Mã: ${student.studentCode}`, 200, 425);
+        ctx.font = '14px Arial';
+        ctx.fillText(student.fullName, 200, 450);
+        if (student.christianName) {
+          ctx.fillText(`(${student.christianName})`, 200, 470);
+        }
+
+        // Download the image
+        const link = document.createElement('a');
+        link.download = `QR_${student.studentCode}_${student.fullName.replace(/\s+/g, '_')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        showToast('success', 'Đã tải mã QR thành công');
+      };
+      img.src = qrDataUrl;
+    } catch (error) {
+      showToast('error', 'Lỗi khi tạo mã QR');
     }
   };
 
@@ -150,6 +206,7 @@ export const StudentListPage: React.FC = () => {
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-3">Mã HS</th>
+                      <th className="text-left p-3">Tên Thánh</th>
                       <th className="text-left p-3">Họ và tên</th>
                       <th className="text-left p-3">SĐT phụ huynh</th>
                       <th className="text-left p-3">Ngày sinh</th>
@@ -161,7 +218,8 @@ export const StudentListPage: React.FC = () => {
                     {students.map((student) => (
                       <tr key={student.id} className="border-b hover:bg-gray-50">
                         <td className="p-3">{student.studentCode}</td>
-                        <td className="p-3 font-medium text-blue-700">{student.fullName}</td>
+                        <td className="p-3 font-medium text-blue-700">{student.christianName || '-'}</td>
+                        <td className="p-3">{student.fullName}</td>
                         <td className="p-3">{student.parentPhone || '-'}</td>
                         <td className="p-3">{student.dateOfBirth || '-'}</td>
                         <td className="p-3">
@@ -177,6 +235,9 @@ export const StudentListPage: React.FC = () => {
                         </td>
                         <td className="p-3">
                           <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => handleDownloadQR(student)} title="Tải mã QR">
+                              <Download className="w-4 h-4" />
+                            </Button>
                             {isUser ? (
                               <Button size="sm" variant="outline" onClick={() => { setViewingStudent(student); setShowModal(true); }}>
                                 <Eye className="w-4 h-4" />
@@ -236,6 +297,7 @@ export const StudentListPage: React.FC = () => {
         ) : (
           <StudentForm
             student={editingStudent}
+            allStudents={students}
             onSave={handleSave}
             onCancel={() => { setShowModal(false); setEditingStudent(null); }}
             readOnly={!canEdit && !!editingStudent}
@@ -246,19 +308,122 @@ export const StudentListPage: React.FC = () => {
   );
 };
 
+const QrCodeDisplay: React.FC<{ student: Student }> = ({ student }) => {
+  const [qrUrl, setQrUrl] = useState<string>('');
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    const generateQR = async () => {
+      try {
+        const url = await QRCode.toDataURL(student.qrCode, {
+          width: 200,
+          margin: 2,
+        });
+        setQrUrl(url);
+      } catch (error) {
+        console.error('Failed to generate QR code', error);
+      }
+    };
+    generateQR();
+  }, [student.qrCode]);
+
+  const handleDownload = async () => {
+    try {
+      const qrDataUrl = await QRCode.toDataURL(student.qrCode, {
+        width: 400,
+        margin: 2,
+      });
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = 400;
+        canvas.height = 480;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, 400, 400);
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 16px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Mã: ${student.studentCode}`, 200, 425);
+        ctx.font = '14px Arial';
+        ctx.fillText(student.fullName, 200, 450);
+        if (student.christianName) {
+          ctx.fillText(`(${student.christianName})`, 200, 470);
+        }
+
+        const link = document.createElement('a');
+        link.download = `QR_${student.studentCode}_${student.fullName.replace(/\s+/g, '_')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('success', 'Đã tải mã QR thành công');
+      };
+      img.src = qrDataUrl;
+    } catch (error) {
+      showToast('error', 'Lỗi khi tải mã QR');
+    }
+  };
+
+  return (
+    <div className="border rounded-lg p-4 bg-gray-50">
+      <label className="text-sm font-medium text-gray-700 block mb-2">Mã QR</label>
+      <div className="flex flex-col items-center gap-3">
+        {qrUrl ? (
+          <img src={qrUrl} alt="QR Code" className="w-48 h-48" />
+        ) : (
+          <div className="w-48 h-48 bg-gray-200 rounded flex items-center justify-center">
+            <span className="text-gray-500 text-sm">Đang tạo...</span>
+          </div>
+        )}
+        <Button size="sm" variant="outline" onClick={handleDownload}>
+          <Download className="w-4 h-4 mr-2" />
+          Tải mã QR
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const generateNextStudentCode = (existingStudents: Student[]): string => {
+  // Extract all CN codes from existing students
+  const codes = existingStudents
+    .map(s => s.studentCode)
+    .filter(code => code?.startsWith('CN'))
+    .map(code => {
+      const match = code.match(/CN(\d+)/);
+      return match ? parseInt(match[1], 10) : 0;
+    });
+
+  const maxNum = codes.length > 0 ? Math.max(...codes) : 0;
+  const nextNum = maxNum + 1;
+  return `CN${String(nextNum).padStart(3, '0')}`;
+};
+
 const StudentForm: React.FC<{
   student?: Student | null;
+  allStudents?: Student[];
   onSave: (data: CreateStudentRequest) => void;
   onCancel: () => void;
   readOnly?: boolean;
-}> = ({ student, onSave, onCancel, readOnly }) => {
+}> = ({ student, allStudents = [], onSave, onCancel, readOnly }) => {
   const [formData, setFormData] = useState<CreateStudentRequest>({
+    studentCode: student?.studentCode || generateNextStudentCode(allStudents),
+    christianName: student?.christianName || '',
     fullName: student?.fullName || '',
     dateOfBirth: student?.dateOfBirth || '',
     parentPhone: student?.parentPhone || '',
     parentEmail: student?.parentEmail || '',
     address: student?.address || '',
   });
+
+  const regenerateCode = () => {
+    if (!readOnly) {
+      setFormData({ ...formData, studentCode: generateNextStudentCode(allStudents) });
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,6 +432,30 @@ const StudentForm: React.FC<{
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="flex gap-2 items-end">
+        <div className="flex-1">
+          <Input
+            label="Mã học sinh"
+            value={formData.studentCode}
+            onChange={(e) => setFormData({ ...formData, studentCode: e.target.value })}
+            required
+            disabled={readOnly}
+            placeholder="VD: CN001"
+          />
+        </div>
+        {!readOnly && (
+          <Button type="button" variant="outline" onClick={regenerateCode} title="Tạo mã mới">
+            <RefreshCw className="w-4 h-4" />
+          </Button>
+        )}
+      </div>
+      <Input
+        label="Tên Thánh"
+        value={formData.christianName || ''}
+        onChange={(e) => setFormData({ ...formData, christianName: e.target.value })}
+        disabled={readOnly}
+        placeholder="VD: Giuse, Maria, Phaolô... (không bắt buộc)"
+      />
       <Input
         label="Họ và tên"
         value={formData.fullName}
@@ -352,9 +541,15 @@ const StudentView: React.FC<{
           <p className="mt-1 p-2 bg-gray-50 rounded border font-mono text-xs">{student.qrCode}</p>
         </div>
       </div>
-      <div>
-        <label className="text-sm font-medium text-gray-700">Họ và tên</label>
-        <p className="mt-1 p-2 bg-gray-50 rounded border font-medium text-blue-700">{student.fullName}</p>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Tên Thánh</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border font-medium text-blue-700">{student.christianName || '-'}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Họ và tên</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.fullName}</p>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
@@ -386,6 +581,7 @@ const StudentView: React.FC<{
           </span>
         </p>
       </div>
+      <QrCodeDisplay student={student} />
       <div className="flex gap-2 justify-end pt-4">
         <Button variant="outline" onClick={onClose}>Đóng</Button>
       </div>

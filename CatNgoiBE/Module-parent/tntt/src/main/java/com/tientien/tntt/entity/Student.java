@@ -22,10 +22,13 @@ public class Student extends BaseEntity {
     
     @Column(name = "student_code", unique = true, nullable = false)
     private String studentCode;
-    
+
     @Column(name = "qr_code", unique = true, nullable = false)
     private String qrCode;
-    
+
+    @Column(name = "christian_name")
+    private String christianName;
+
     @Column(name = "full_name", nullable = false)
     private String fullName;
     
@@ -57,6 +60,7 @@ public class Student extends BaseEntity {
     public static class StudentBuilder {
         private String studentCode;
         private String qrCode;
+        private String christianName;
         private String fullName;
         private LocalDate dateOfBirth;
         private String parentPhone;
@@ -75,7 +79,12 @@ public class Student extends BaseEntity {
             this.qrCode = qrCode;
             return this;
         }
-        
+
+        public StudentBuilder christianName(String christianName) {
+            this.christianName = christianName;
+            return this;
+        }
+
         public StudentBuilder fullName(String fullName) {
             this.fullName = fullName;
             return this;
@@ -120,6 +129,7 @@ public class Student extends BaseEntity {
             Student student = new Student();
             student.studentCode = this.studentCode;
             student.qrCode = this.qrCode;
+            student.christianName = this.christianName;
             student.fullName = this.fullName;
             student.dateOfBirth = this.dateOfBirth;
             student.parentPhone = this.parentPhone;
@@ -148,7 +158,15 @@ public class Student extends BaseEntity {
     public void setQrCode(String qrCode) {
         this.qrCode = qrCode;
     }
-    
+
+    public String getChristianName() {
+        return christianName;
+    }
+
+    public void setChristianName(String christianName) {
+        this.christianName = christianName;
+    }
+
     public String getFullName() {
         return fullName;
     }

@@ -36,13 +36,18 @@ public class StudentServiceImpl implements StudentService {
     public ResponseEntity<ApiResponse<Student>> createStudent(CreateStudentRequest request, String createdBy) {
         try {
             validateCreateStudentRequest(request);
-            
-            String studentCode = generateStudentCode();
+
+            // Check if student code already exists
+            if (studentRepository.existsByStudentCode(request.getStudentCode())) {
+                throw new BusinessException(ErrorCode.STUDENT_CODE_EXISTS, "Student code already exists: " + request.getStudentCode());
+            }
+
             String qrCode = generateQrCode();
-            
+
             Student student = Student.builder()
-                    .studentCode(studentCode)
+                    .studentCode(request.getStudentCode())
                     .qrCode(qrCode)
+                    .christianName(request.getChristianName())
                     .fullName(request.getFullName())
                     .dateOfBirth(request.getDateOfBirth())
                     .parentPhone(request.getParentPhone())
@@ -77,6 +82,17 @@ public class StudentServiceImpl implements StudentService {
             Student student = studentRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
             
+            if (request.getStudentCode() != null) {
+                // Check if new student code is different and not already used by another student
+                if (!student.getStudentCode().equals(request.getStudentCode()) &&
+                    studentRepository.existsByStudentCode(request.getStudentCode())) {
+                    throw new BusinessException(ErrorCode.STUDENT_CODE_EXISTS, "Student code already exists: " + request.getStudentCode());
+                }
+                student.setStudentCode(request.getStudentCode());
+            }
+            if (request.getChristianName() != null) {
+                student.setChristianName(request.getChristianName());
+            }
             if (request.getFullName() != null) {
                 student.setFullName(request.getFullName());
             }
