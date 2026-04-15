@@ -32,17 +32,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (username: string, password: string) => {
     const response = await authService.login({ username, password });
     if (response.success) {
-      const { accessToken, refreshToken } = response.data;
+      const { accessToken, refreshToken, role } = response.data;
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       
-      // Store user info (you might need to decode JWT or call a user profile endpoint)
-      // For now, we'll create a basic user object from the response
+      // Store user info with role from API
       const userData: User = {
         id: 0, // This should come from the API
         username,
         email: '',
-        role: 'USER',
+        role: role as 'USER' | 'ADMIN',
         status: 'ACTIVE',
       };
       localStorage.setItem('user', JSON.stringify(userData));

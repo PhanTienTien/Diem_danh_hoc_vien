@@ -19,6 +19,7 @@ public enum ErrorCode {
     INVALID_TOKEN(1005, "Invalid token"),
     TOKEN_EXPIRED(1006, "Token has expired"),
     TOKEN_BLACKLISTED(1007, "Token has been blacklisted"),
+    EMAIL_NOT_VERIFIED(1008, "Email not verified. Please verify your email first."),
     
     // OTP errors
     OTP_INVALID(2001, "Invalid OTP"),

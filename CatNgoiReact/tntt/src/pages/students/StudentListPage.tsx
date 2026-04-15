@@ -5,7 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Search, Plus, Edit, Trash2, QrCode } from 'lucide-react';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Search, Plus, Edit, Trash2, QrCode, Eye } from 'lucide-react';
 import type { Student, CreateStudentRequest } from '../../types';
 
 export const StudentListPage: React.FC = () => {
@@ -17,7 +18,9 @@ export const StudentListPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
   const { showToast } = useToast();
+  const { canCreate, canEdit, canDelete, isUser } = usePermissions();
 
   useEffect(() => {
     loadStudents();
@@ -120,10 +123,12 @@ export const StudentListPage: React.FC = () => {
               <option value="ACTIVE">Đang hoạt động</option>
               <option value="INACTIVE">Ngừng hoạt động</option>
             </select>
-            <Button onClick={() => { setEditingStudent(null); setShowModal(true); }}>
-              <Plus className="w-4 h-4 mr-2" />
-              Thêm mới
-            </Button>
+            {canCreate && (
+              <Button onClick={() => { setEditingStudent(null); setShowModal(true); }}>
+                <Plus className="w-4 h-4 mr-2" />
+                Thêm mới
+              </Button>
+            )}
           </div>
 
           {isLoading ? (
@@ -160,12 +165,20 @@ export const StudentListPage: React.FC = () => {
                         </td>
                         <td className="p-3">
                           <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => { setEditingStudent(student); setShowModal(true); }}>
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button size="sm" variant="danger" onClick={() => handleDelete(student.id)}>
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            {isUser ? (
+                              <Button size="sm" variant="outline" onClick={() => { setViewingStudent(student); setShowModal(true); }}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            ) : (
+                              <>
+                                <Button size="sm" variant="outline" onClick={() => { setEditingStudent(student); setShowModal(true); }}>
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button size="sm" variant="danger" onClick={() => handleDelete(student.id)}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -202,15 +215,20 @@ export const StudentListPage: React.FC = () => {
 
       <Modal
         isOpen={showModal}
-        onClose={() => { setShowModal(false); setEditingStudent(null); }}
-        title={editingStudent ? 'Cập nhật học sinh' : 'Thêm học sinh mới'}
+        onClose={() => { setShowModal(false); setEditingStudent(null); setViewingStudent(null); }}
+        title={viewingStudent ? 'Xem chi tiết học sinh' : (editingStudent ? 'Cập nhật học sinh' : 'Thêm học sinh mới')}
         size="lg"
       >
-        <StudentForm
-          student={editingStudent}
-          onSave={handleSave}
-          onCancel={() => { setShowModal(false); setEditingStudent(null); }}
-        />
+        {viewingStudent ? (
+          <StudentView student={viewingStudent} onClose={() => { setShowModal(false); setViewingStudent(null); }} />
+        ) : (
+          <StudentForm
+            student={editingStudent}
+            onSave={handleSave}
+            onCancel={() => { setShowModal(false); setEditingStudent(null); }}
+            readOnly={!canEdit && !!editingStudent}
+          />
+        )}
       </Modal>
     </div>
   );
@@ -220,7 +238,8 @@ const StudentForm: React.FC<{
   student?: Student | null;
   onSave: (data: CreateStudentRequest) => void;
   onCancel: () => void;
-}> = ({ student, onSave, onCancel }) => {
+  readOnly?: boolean;
+}> = ({ student, onSave, onCancel, readOnly }) => {
   const [formData, setFormData] = useState<CreateStudentRequest>(
     student || {
       studentCode: '',
@@ -245,6 +264,7 @@ const StudentForm: React.FC<{
         value={formData.studentCode}
         onChange={(e) => setFormData({ ...formData, studentCode: e.target.value })}
         required
+        disabled={readOnly}
       />
       <div className="grid grid-cols-2 gap-4">
         <Input
@@ -252,12 +272,14 @@ const StudentForm: React.FC<{
           value={formData.lastName}
           onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
           required
+          disabled={readOnly}
         />
         <Input
           label="Tên"
           value={formData.firstName}
           onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
           required
+          disabled={readOnly}
         />
       </div>
       <Input
@@ -266,30 +288,81 @@ const StudentForm: React.FC<{
         value={formData.dateOfBirth}
         onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
         required
+        disabled={readOnly}
       />
       <Input
         label="Số điện thoại"
         value={formData.phoneNumber}
         onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
         required
+        disabled={readOnly}
       />
       <Input
         label="Địa chỉ"
         value={formData.address}
         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+        disabled={readOnly}
       />
       <Input
         label="Lớp"
         value={formData.className}
         onChange={(e) => setFormData({ ...formData, className: e.target.value })}
         required
+        disabled={readOnly}
       />
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Hủy
+          {readOnly ? 'Đóng' : 'Hủy'}
         </Button>
-        <Button type="submit">Lưu</Button>
+        {!readOnly && <Button type="submit">Lưu</Button>}
       </div>
     </form>
+  );
+};
+
+const StudentView: React.FC<{
+  student: Student;
+  onClose: () => void;
+}> = ({ student, onClose }) => {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Mã học sinh</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.studentCode}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Lớp</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.className}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Họ</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.lastName}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Tên</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.firstName}</p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Số điện thoại</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.phoneNumber}</p>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Trạng thái</label>
+        <p className="mt-1">
+          <span className={`px-2 py-1 rounded-full text-xs ${
+            student.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+          }`}>
+            {student.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+          </span>
+        </p>
+      </div>
+      <div className="flex gap-2 justify-end pt-4">
+        <Button variant="outline" onClick={onClose}>Đóng</Button>
+      </div>
+    </div>
   );
 };

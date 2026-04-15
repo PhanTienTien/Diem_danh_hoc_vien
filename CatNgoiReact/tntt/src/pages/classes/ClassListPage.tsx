@@ -5,7 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Search, Plus, Edit, Trash2, Users } from 'lucide-react';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Search, Plus, Edit, Trash2, Users, Eye } from 'lucide-react';
 import type { Class, CreateClassRequest } from '../../types';
 
 export const ClassListPage: React.FC = () => {
@@ -18,7 +19,9 @@ export const ClassListPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingClass, setEditingClass] = useState<Class | null>(null);
+  const [viewingClass, setViewingClass] = useState<Class | null>(null);
   const { showToast } = useToast();
+  const { canCreate, canEdit, canDelete, isUser } = usePermissions();
 
   useEffect(() => {
     loadClasses();
@@ -129,10 +132,12 @@ export const ClassListPage: React.FC = () => {
               <Search className="w-4 h-4 mr-2" />
               Tìm kiếm
             </Button>
-            <Button onClick={() => { setEditingClass(null); setShowModal(true); }}>
-              <Plus className="w-4 h-4 mr-2" />
-              Thêm mới
-            </Button>
+            {canCreate && (
+              <Button onClick={() => { setEditingClass(null); setShowModal(true); }}>
+                <Plus className="w-4 h-4 mr-2" />
+                Thêm mới
+              </Button>
+            )}
           </div>
 
           {isLoading ? (
@@ -159,12 +164,20 @@ export const ClassListPage: React.FC = () => {
                         <td className="p-3">{cls.leaderGlvId || '-'}</td>
                         <td className="p-3">
                           <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button size="sm" variant="danger" onClick={() => handleDelete(cls.id)}>
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            {isUser ? (
+                              <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            ) : (
+                              <>
+                                <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button size="sm" variant="danger" onClick={() => handleDelete(cls.id)}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -201,14 +214,19 @@ export const ClassListPage: React.FC = () => {
 
       <Modal
         isOpen={showModal}
-        onClose={() => { setShowModal(false); setEditingClass(null); }}
-        title={editingClass ? 'Cập nhật lớp' : 'Thêm lớp mới'}
+        onClose={() => { setShowModal(false); setEditingClass(null); setViewingClass(null); }}
+        title={viewingClass ? 'Xem chi tiết lớp' : (editingClass ? 'Cập nhật lớp' : 'Thêm lớp mới')}
       >
-        <ClassForm
-          classData={editingClass}
-          onSave={handleSave}
-          onCancel={() => { setShowModal(false); setEditingClass(null); }}
-        />
+        {viewingClass ? (
+          <ClassView classData={viewingClass} onClose={() => { setShowModal(false); setViewingClass(null); }} />
+        ) : (
+          <ClassForm
+            classData={editingClass}
+            onSave={handleSave}
+            onCancel={() => { setShowModal(false); setEditingClass(null); }}
+            readOnly={!canEdit && !!editingClass}
+          />
+        )}
       </Modal>
     </div>
   );
@@ -218,7 +236,8 @@ const ClassForm: React.FC<{
   classData?: Class | null;
   onSave: (data: CreateClassRequest) => void;
   onCancel: () => void;
-}> = ({ classData, onSave, onCancel }) => {
+  readOnly?: boolean;
+}> = ({ classData, onSave, onCancel, readOnly }) => {
   const [formData, setFormData] = useState<CreateClassRequest>(
     classData || {
       className: '',
@@ -241,6 +260,7 @@ const ClassForm: React.FC<{
         onChange={(e) => setFormData({ ...formData, className: e.target.value })}
         required
         placeholder="Ví dụ: 6A, 7B"
+        disabled={readOnly}
       />
       <Input
         label="Năm học"
@@ -248,6 +268,7 @@ const ClassForm: React.FC<{
         onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
         required
         placeholder="Ví dụ: 2023-2024"
+        disabled={readOnly}
       />
       <Input
         label="Khối"
@@ -257,6 +278,7 @@ const ClassForm: React.FC<{
         required
         min={6}
         max={12}
+        disabled={readOnly}
       />
       <Input
         label="ID GLV Trưởng"
@@ -264,13 +286,45 @@ const ClassForm: React.FC<{
         value={formData.leaderGlvId || ''}
         onChange={(e) => setFormData({ ...formData, leaderGlvId: parseInt(e.target.value) || 0 })}
         placeholder="Nhập ID GLV trưởng (nếu có)"
+        disabled={readOnly}
       />
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Hủy
+          {readOnly ? 'Đóng' : 'Hủy'}
         </Button>
-        <Button type="submit">Lưu</Button>
+        {!readOnly && <Button type="submit">Lưu</Button>}
       </div>
     </form>
+  );
+};
+
+const ClassView: React.FC<{
+  classData: Class;
+  onClose: () => void;
+}> = ({ classData, onClose }) => {
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="text-sm font-medium text-gray-700">Tên lớp</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.className}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Năm học</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.academicYear}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Khối</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.gradeLevel}</p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">GLV Trưởng ID</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.leaderGlvId || '-'}</p>
+      </div>
+      <div className="flex gap-2 justify-end pt-4">
+        <Button variant="outline" onClick={onClose}>Đóng</Button>
+      </div>
+    </div>
   );
 };

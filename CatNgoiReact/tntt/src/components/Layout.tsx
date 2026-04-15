@@ -9,7 +9,8 @@ import {
   Calendar, 
   LogOut,
   Menu,
-  X
+  X,
+  Eye
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -28,8 +29,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     navigate('/login');
   };
 
+  const isAdmin = user?.role === 'ADMIN';
+  const isUser = user?.role === 'USER';
+
+  // Menu items: Admin sees all, User sees all except Dashboard (read-only access)
   const menuItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    ...(isAdmin ? [{ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     { path: '/students', label: 'Học sinh', icon: Users },
     { path: '/classes', label: 'Lớp', icon: GraduationCap },
     { path: '/glv', label: 'Giáo Lý Viên', icon: UserCheck },
@@ -94,9 +99,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
               <UserCheck className="w-5 h-5 text-blue-600" />
             </div>
-            <div>
-              <p className="font-medium text-sm">{user?.username || 'Admin'}</p>
-              <p className="text-xs text-gray-500">{user?.role || 'USER'}</p>
+            <div className="flex-1">
+              <p className="font-medium text-sm">{user?.username || 'User'}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-xs text-gray-500">{user?.role || 'USER'}</p>
+                {isUser && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 text-xs rounded-full">
+                    <Eye className="w-3 h-3" />
+                    Chế độ xem
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <button

@@ -1,5 +1,7 @@
 package com.tientien.auth.service.impl;
 
+import com.tientien.auth.entity.User;
+import com.tientien.auth.repository.UserRepository;
 import com.tientien.auth.service.OtpService;
 import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
@@ -11,8 +13,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -23,6 +27,7 @@ public class OtpServiceImpl implements OtpService {
     private final RedisService redisService;
     private final RateLimitService rateLimitService;
     private final JavaMailSender mailSender;
+    private final UserRepository userRepository;
     
     @Value("${otp.ttl:300}")
     private int otpTtlSeconds;
@@ -135,5 +140,57 @@ public class OtpServiceImpl implements OtpService {
         
         sendOtpForRegistration(email, registerData);
         log.info("OTP resent to email: {}", email);
+    }
+    
+    @Override
+    @Transactional
+    public String sendOtpForRegistrationWithDb(String email, Long userId) {
+        rateLimitService.checkOtpRateLimit(email);
+        
+        String otp = generateOtp();
+        LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(otpTtlSeconds);
+        
+        // Store OTP in DB for testing access
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        user.setOtpSecret(otp);
+        user.setOtpExpiresAt(expiresAt);
+        userRepository.save(user);
+        
+        // Also store in Redis for faster lookup
+        String otpKey = OTP_PREFIX + email;
+        redisService.set(otpKey, otp, otpTtlSeconds, TimeUnit.SECONDS);
+        
+        // Try to send email but don't fail if email fails
+        try {
+            sendOtpEmail(email, otp);
+        } catch (Exception e) {
+            log.warn("Failed to send OTP email to {}: {}. OTP is still saved in DB for testing.", email, e.getMessage());
+        }
+        
+        rateLimitService.recordOtpRequest(email);
+        
+        log.info("OTP generated for email: {}, check DB users table (column otp_secret) for OTP", email);
+        return otp;
+    }
+    
+    @Override
+    public void verifyOtpFromDb(User user, String otp) {
+        // Check if OTP exists
+        if (user.getOtpSecret() == null) {
+            throw new BusinessException(ErrorCode.OTP_EXPIRED);
+        }
+        
+        // Check if OTP expired
+        if (user.getOtpExpiresAt() != null && user.getOtpExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BusinessException(ErrorCode.OTP_EXPIRED);
+        }
+        
+        // Verify OTP
+        if (!user.getOtpSecret().equals(otp)) {
+            throw new BusinessException(ErrorCode.OTP_INVALID);
+        }
+        
+        log.info("OTP verified successfully for user: {}", user.getUsername());
     }
 }

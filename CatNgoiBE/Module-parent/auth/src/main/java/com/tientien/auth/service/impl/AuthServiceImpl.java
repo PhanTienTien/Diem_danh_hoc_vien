@@ -36,35 +36,6 @@ public class AuthServiceImpl implements AuthService {
     
     private static final String BLACKLIST_PREFIX = "blacklist:";
     private static final String REFRESH_TOKEN_PREFIX = "refresh_token:";
-    private static final String TEMP_ENCRYPTION_KEY = "temp-reg-key-16b";
-    
-    private String encryptPassword(String password) {
-        try {
-            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES");
-            byte[] keyBytes = TEMP_ENCRYPTION_KEY.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            java.security.Key key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
-            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
-            byte[] encrypted = cipher.doFinal(password.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.Base64.getEncoder().encodeToString(encrypted);
-        } catch (Exception e) {
-            log.error("Error encrypting password: {}", e.getMessage());
-            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR);
-        }
-    }
-    
-    private String decryptPassword(String encryptedPassword) {
-        try {
-            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES");
-            byte[] keyBytes = TEMP_ENCRYPTION_KEY.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            java.security.Key key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
-            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key);
-            byte[] decrypted = cipher.doFinal(java.util.Base64.getDecoder().decode(encryptedPassword));
-            return new String(decrypted, java.nio.charset.StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            log.error("Error decrypting password: {}", e.getMessage());
-            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR);
-        }
-    }
     
     @Override
     @Transactional
@@ -81,6 +52,10 @@ public class AuthServiceImpl implements AuthService {
             
             if (user.getStatus() == UserStatus.DISABLED) {
                 throw new BusinessException(ErrorCode.USER_DISABLED);
+            }
+            
+            if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+                throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
             }
             
             if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -140,14 +115,25 @@ public class AuthServiceImpl implements AuthService {
                 throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
             }
             
-            String encryptedPassword = encryptPassword(password);
-            String registerData = String.format("%s|%s|%s", email, encryptedPassword, username);
-            otpService.sendOtpForRegistration(email, registerData);
+            // Create user with PENDING_VERIFICATION status
+            User user = User.builder()
+                    .username(username)
+                    .email(email)
+                    .password(passwordEncoder.encode(password))
+                    .role(Role.USER)
+                    .status(UserStatus.PENDING_VERIFICATION)
+                    .emailVerified(false)
+                    .build();
             
-            log.info("Registration initiated for email: {}", email);
+            userRepository.save(user);
+            
+            // Generate and send OTP
+            String otp = otpService.sendOtpForRegistrationWithDb(email, user.getId());
+            
+            log.info("Registration initiated for email: {}, OTP stored in DB for testing", email);
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("OTP sent to your email for verification", "OTP sent"));
+                    .body(ApiResponse.success("OTP sent to your email for verification. Check DB for OTP if testing.", "OTP sent"));
                     
         } catch (BusinessException e) {
             log.error("Business error during registration: {}", e.getMessage());
@@ -164,39 +150,24 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public ResponseEntity<ApiResponse<String>> verifyOtpAndCreateUser(String email, String otp) {
         try {
-            otpService.verifyOtp(email, otp);
+            // Find user by email
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
             
-            String registerData = otpService.getRegisterData(email);
-            String[] parts = registerData.split("\\|");
+            // Verify OTP from DB
+            otpService.verifyOtpFromDb(user, otp);
             
-            if (parts.length != 3) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST);
-            }
-            
-            String emailFromData = parts[0];
-            String encryptedPassword = parts[1];
-            String password = decryptPassword(encryptedPassword);
-            String username = parts[2];
-            
-            if (!email.equals(emailFromData)) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST);
-            }
-            
-            User user = User.builder()
-                    .username(username)
-                    .email(email)
-                    .password(passwordEncoder.encode(password))
-                    .role(Role.USER)
-                    .status(UserStatus.ACTIVE)
-                    .build();
-            
+            // Activate user
+            user.setStatus(UserStatus.ACTIVE);
+            user.setEmailVerified(true);
+            user.setOtpSecret(null);
+            user.setOtpExpiresAt(null);
             userRepository.save(user);
-            otpService.cleanupAfterVerification(email);
             
-            log.info("User created successfully: {}", username);
+            log.info("User activated successfully: {}", user.getUsername());
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Account created successfully", "Account created"));
+                    .body(ApiResponse.success("Account activated successfully", "Account activated"));
                     
         } catch (BusinessException e) {
             log.error("Business error during OTP verification: {}", e.getMessage());
@@ -212,11 +183,21 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public ResponseEntity<ApiResponse<String>> resendOtp(String email) {
         try {
-            otpService.resendOtp(email);
-            log.info("OTP resent to email: {}", email);
+            // Find pending user
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+            
+            if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST);
+            }
+            
+            // Generate new OTP and store in DB
+            String otp = otpService.sendOtpForRegistrationWithDb(email, user.getId());
+            
+            log.info("OTP resent to email: {}, check DB for OTP", email);
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("OTP resent to your email", "OTP resent"));
+                    .body(ApiResponse.success("OTP resent. Check DB for OTP if testing.", "OTP resent"));
                     
         } catch (BusinessException e) {
             log.error("Business error while resending OTP: {}", e.getMessage());

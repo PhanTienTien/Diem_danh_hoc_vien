@@ -5,7 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Search, Plus, Edit, Trash2, User } from 'lucide-react';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Search, Plus, Edit, Trash2, User, Eye } from 'lucide-react';
 import type { GLV, CreateGlvRequest, TeacherPosition } from '../../types';
 
 export const GlvListPage: React.FC = () => {
@@ -15,7 +16,9 @@ export const GlvListPage: React.FC = () => {
   const [positionFilter, setPositionFilter] = useState<'ALL' | TeacherPosition>('ALL');
   const [showModal, setShowModal] = useState(false);
   const [editingGlv, setEditingGlv] = useState<GLV | null>(null);
+  const [viewingGlv, setViewingGlv] = useState<GLV | null>(null);
   const { showToast } = useToast();
+  const { canCreate, canEdit, canDelete, isUser } = usePermissions();
 
   useEffect(() => {
     loadGlvs();
@@ -137,10 +140,12 @@ export const GlvListPage: React.FC = () => {
               <Search className="w-4 h-4 mr-2" />
               Tìm kiếm
             </Button>
-            <Button onClick={() => { setEditingGlv(null); setShowModal(true); }}>
-              <Plus className="w-4 h-4 mr-2" />
-              Thêm mới
-            </Button>
+            {canCreate && (
+              <Button onClick={() => { setEditingGlv(null); setShowModal(true); }}>
+                <Plus className="w-4 h-4 mr-2" />
+                Thêm mới
+              </Button>
+            )}
           </div>
 
           {isLoading ? (
@@ -182,12 +187,20 @@ export const GlvListPage: React.FC = () => {
                       </td>
                       <td className="p-3">
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => handleDelete(glv.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          {isUser ? (
+                            <Button size="sm" variant="outline" onClick={() => { setViewingGlv(glv); setShowModal(true); }}>
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button size="sm" variant="danger" onClick={() => handleDelete(glv.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -201,15 +214,20 @@ export const GlvListPage: React.FC = () => {
 
       <Modal
         isOpen={showModal}
-        onClose={() => { setShowModal(false); setEditingGlv(null); }}
-        title={editingGlv ? 'Cập nhật GLV' : 'Thêm GLV mới'}
+        onClose={() => { setShowModal(false); setEditingGlv(null); setViewingGlv(null); }}
+        title={viewingGlv ? 'Xem chi tiết GLV' : (editingGlv ? 'Cập nhật GLV' : 'Thêm GLV mới')}
         size="lg"
       >
-        <GlvForm
-          glv={editingGlv}
-          onSave={handleSave}
-          onCancel={() => { setShowModal(false); setEditingGlv(null); }}
-        />
+        {viewingGlv ? (
+          <GlvView glv={viewingGlv} onClose={() => { setShowModal(false); setViewingGlv(null); }} />
+        ) : (
+          <GlvForm
+            glv={editingGlv}
+            onSave={handleSave}
+            onCancel={() => { setShowModal(false); setEditingGlv(null); }}
+            readOnly={!canEdit && !!editingGlv}
+          />
+        )}
       </Modal>
     </div>
   );
@@ -219,7 +237,8 @@ const GlvForm: React.FC<{
   glv?: GLV | null;
   onSave: (data: CreateGlvRequest) => void;
   onCancel: () => void;
-}> = ({ glv, onSave, onCancel }) => {
+  readOnly?: boolean;
+}> = ({ glv, onSave, onCancel, readOnly }) => {
   const [formData, setFormData] = useState<CreateGlvRequest>(
     glv || {
       christianName: '',
@@ -244,18 +263,21 @@ const GlvForm: React.FC<{
         value={formData.christianName}
         onChange={(e) => setFormData({ ...formData, christianName: e.target.value })}
         required
+        disabled={readOnly}
       />
       <Input
         label="Họ tên"
         value={formData.fullName}
         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
         required
+        disabled={readOnly}
       />
       <Input
         label="Số điện thoại"
         value={formData.phoneNumber}
         onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
         required
+        disabled={readOnly}
       />
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Vị trí</label>
@@ -264,6 +286,7 @@ const GlvForm: React.FC<{
           onChange={(e) => setFormData({ ...formData, position: e.target.value as TeacherPosition })}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           required
+          disabled={readOnly}
         >
           <option value="MAIN_TEACHER">Giáo viên chính</option>
           <option value="ASSISTANT">Trợ giảng</option>
@@ -274,11 +297,13 @@ const GlvForm: React.FC<{
         label="Lớp phụ trách"
         value={formData.responsibleClass}
         onChange={(e) => setFormData({ ...formData, responsibleClass: e.target.value })}
+        disabled={readOnly}
       />
       <Input
         label="Môn phụ trách"
         value={formData.responsibleSubject}
         onChange={(e) => setFormData({ ...formData, responsibleSubject: e.target.value })}
+        disabled={readOnly}
       />
       <div className="flex items-center gap-2">
         <input
@@ -287,6 +312,7 @@ const GlvForm: React.FC<{
           checked={formData.isLeader}
           onChange={(e) => setFormData({ ...formData, isLeader: e.target.checked })}
           className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+          disabled={readOnly}
         />
         <label htmlFor="isLeader" className="text-sm text-gray-700">
           Là trưởng nhóm
@@ -294,10 +320,70 @@ const GlvForm: React.FC<{
       </div>
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Hủy
+          {readOnly ? 'Đóng' : 'Hủy'}
         </Button>
-        <Button type="submit">Lưu</Button>
+        {!readOnly && <Button type="submit">Lưu</Button>}
       </div>
     </form>
+  );
+};
+
+const GlvView: React.FC<{
+  glv: GLV;
+  onClose: () => void;
+}> = ({ glv, onClose }) => {
+  const getPositionLabel = (position: TeacherPosition) => {
+    const labels: Record<TeacherPosition, string> = {
+      MAIN_TEACHER: 'Giáo viên chính',
+      ASSISTANT: 'Trợ giảng',
+      COORDINATOR: 'Điều phối viên',
+    };
+    return labels[position];
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Tên Thánh</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.christianName}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Họ tên</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.fullName}</p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Số điện thoại</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.phoneNumber}</p>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Vị trí</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{getPositionLabel(glv.position)}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Lớp phụ trách</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.responsibleClass || '-'}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Môn phụ trách</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.responsibleSubject || '-'}</p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Trưởng nhóm</label>
+        <p className="mt-1">
+          {glv.isLeader ? (
+            <span className="text-green-600 font-medium">Có</span>
+          ) : (
+            <span className="text-gray-400">Không</span>
+          )}
+        </p>
+      </div>
+      <div className="flex gap-2 justify-end pt-4">
+        <Button variant="outline" onClick={onClose}>Đóng</Button>
+      </div>
+    </div>
   );
 };

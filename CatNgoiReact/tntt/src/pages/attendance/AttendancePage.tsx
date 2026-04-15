@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Search, QrCode, Calendar, CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Search, QrCode, Calendar, CheckCircle, XCircle, Clock, AlertCircle, Eye } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import type { Attendance, AttendanceStatus, Student } from '../../types';
 
@@ -21,6 +22,7 @@ export const AttendancePage: React.FC = () => {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [qrInput, setQrInput] = useState('');
   const { showToast } = useToast();
+  const { isUser } = usePermissions();
 
   useEffect(() => {
     loadStudents();
@@ -147,14 +149,18 @@ export const AttendancePage: React.FC = () => {
               <option value="LATE">Đi muộn</option>
               <option value="EXCUSED">Có phép</option>
             </select>
-            <Button onClick={() => setShowModal(true)}>
-              <Search className="w-4 h-4 mr-2" />
-              Điểm danh thủ công
-            </Button>
-            <Button onClick={() => setShowQrModal(true)} variant="outline">
-              <QrCode className="w-4 h-4 mr-2" />
-              Quét QR Code
-            </Button>
+            {!isUser && (
+              <>
+                <Button onClick={() => setShowModal(true)}>
+                  <Search className="w-4 h-4 mr-2" />
+                  Điểm danh thủ công
+                </Button>
+                <Button onClick={() => setShowQrModal(true)} variant="outline">
+                  <QrCode className="w-4 h-4 mr-2" />
+                  Quét QR Code
+                </Button>
+              </>
+            )}
           </div>
 
           {isLoading ? (
@@ -202,23 +208,26 @@ export const AttendancePage: React.FC = () => {
         </CardContent>
       </Card>
 
-      <Modal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        title="Điểm danh thủ công"
-      >
-        <ManualAttendanceForm
-          students={students}
-          onRecord={handleRecordAttendance}
-          onCancel={() => setShowModal(false)}
-        />
-      </Modal>
+      {!isUser && (
+        <Modal
+          isOpen={showModal}
+          onClose={() => setShowModal(false)}
+          title="Điểm danh thủ công"
+        >
+          <ManualAttendanceForm
+            students={students}
+            onRecord={handleRecordAttendance}
+            onCancel={() => setShowModal(false)}
+          />
+        </Modal>
+      )}
 
-      <Modal
-        isOpen={showQrModal}
-        onClose={() => setShowQrModal(false)}
-        title="Quét QR Code"
-      >
+      {!isUser && (
+        <Modal
+          isOpen={showQrModal}
+          onClose={() => setShowQrModal(false)}
+          title="Quét QR Code"
+        >
         <div className="space-y-4">
           <Input
             label="Nhập mã QR Code"
@@ -255,7 +264,8 @@ export const AttendancePage: React.FC = () => {
             )}
           </div>
         </div>
-      </Modal>
+        </Modal>
+      )}
     </div>
   );
 };
