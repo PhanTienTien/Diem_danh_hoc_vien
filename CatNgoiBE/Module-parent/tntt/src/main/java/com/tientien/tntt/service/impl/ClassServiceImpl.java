@@ -1,0 +1,178 @@
+package com.tientien.tntt.service.impl;
+
+import com.tientien.common.exception.BusinessException;
+import com.tientien.common.exception.ErrorCode;
+import com.tientien.common.response.ApiResponse;
+import com.tientien.common.util.ValidatorUtil;
+import com.tientien.tntt.dto.CreateClassRequest;
+import com.tientien.tntt.dto.UpdateClassRequest;
+import com.tientien.tntt.entity.Class;
+import com.tientien.tntt.repository.ClassRepository;
+import com.tientien.tntt.service.ClassService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class ClassServiceImpl implements ClassService {
+    
+    private final ClassRepository classRepository;
+    
+    // Manual log variable to bypass @Slf4 issue
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassServiceImpl.class);
+    
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<Class>> createClass(CreateClassRequest request, String createdBy) {
+        try {
+            validateCreateClassRequest(request);
+            
+            if (classRepository.findByClassNameAndAcademicYear(request.getClassName(), request.getAcademicYear()).isPresent()) {
+                throw new BusinessException(ErrorCode.CLASS_ALREADY_EXISTS);
+            }
+            
+            Class classEntity = Class.builder()
+                    .className(request.getClassName())
+                    .gradeLevel(request.getGradeLevel())
+                    .academicYear(request.getAcademicYear())
+                    .maxStudents(request.getMaxStudents())
+                    .description(request.getDescription())
+                    .leaderGlvId(request.getLeaderGlvId())
+                    .createdBy(createdBy)
+                    .build();
+            
+            Class savedClass = classRepository.save(classEntity);
+            log.info("Class created: {} - {}", savedClass.getClassName(), savedClass.getAcademicYear());
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class created successfully", savedClass));
+                    
+        } catch (BusinessException e) {
+            log.error("Business error while creating class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while creating class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to create class"));
+        }
+    }
+    
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<Class>> updateClass(Long id, UpdateClassRequest request, String updatedBy) {
+        try {
+            Class classEntity = classRepository.findById(id)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            
+            if (request.getClassName() != null) {
+                classEntity.setClassName(request.getClassName());
+            }
+            if (request.getGradeLevel() != null) {
+                classEntity.setGradeLevel(request.getGradeLevel());
+            }
+            if (request.getAcademicYear() != null) {
+                classEntity.setAcademicYear(request.getAcademicYear());
+            }
+            if (request.getMaxStudents() != null) {
+                classEntity.setMaxStudents(request.getMaxStudents());
+            }
+            if (request.getDescription() != null) {
+                classEntity.setDescription(request.getDescription());
+            }
+            if (request.getLeaderGlvId() != null) {
+                classEntity.setLeaderGlvId(request.getLeaderGlvId());
+            }
+            
+            Class updatedClass = classRepository.save(classEntity);
+            log.info("Class updated: {} - {}", updatedClass.getClassName(), updatedClass.getAcademicYear());
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class updated successfully", updatedClass));
+                    
+        } catch (BusinessException e) {
+            log.error("Business error while updating class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while updating class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to update class"));
+        }
+    }
+    
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<String>> deleteClass(Long id) {
+        try {
+            Class classEntity = classRepository.findById(id)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            
+            classRepository.delete(classEntity);
+            log.info("Class deleted: {} - {}", classEntity.getClassName(), classEntity.getAcademicYear());
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class deleted successfully", "Class deleted"));
+                    
+        } catch (BusinessException e) {
+            log.error("Business error while deleting class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while deleting class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to delete class"));
+        }
+    }
+    
+    @Override
+    public ResponseEntity<ApiResponse<Class>> getClassById(Long id) {
+        try {
+            Class classEntity = classRepository.findById(id)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            log.info("Fetched class: {} - {}", classEntity.getClassName(), classEntity.getAcademicYear());
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class retrieved successfully", classEntity));
+                    
+        } catch (BusinessException e) {
+            log.error("Business error while fetching class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while fetching class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch class"));
+        }
+    }
+    
+    @Override
+    public ResponseEntity<ApiResponse<Page<Class>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable) {
+        try {
+            Page<Class> classes = classRepository.searchClasses(academicYear, gradeLevel, keyword, pageable);
+            log.info("Search completed with {} results", classes.getTotalElements());
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class search completed successfully", classes));
+                    
+        } catch (Exception e) {
+            log.error("Error while searching classes: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to search classes"));
+        }
+    }
+    
+    private void validateCreateClassRequest(CreateClassRequest request) {
+        ValidatorUtil.validateNotBlank(request.getClassName(), "Class name");
+        ValidatorUtil.validateNotBlank(request.getAcademicYear(), "Academic year");
+        
+        if (request.getGradeLevel() == null || request.getGradeLevel() < 1 || request.getGradeLevel() > 12) {
+            throw new BusinessException(ErrorCode.INVALID_GRADE_LEVEL);
+        }
+    }
+}

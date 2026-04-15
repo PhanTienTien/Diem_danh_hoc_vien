@@ -1,0 +1,22 @@
+package com.tientien.tntt.service;
+
+import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.CreateClassRequest;
+import com.tientien.tntt.dto.UpdateClassRequest;
+import com.tientien.tntt.entity.Class;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+
+public interface ClassService {
+    
+    ResponseEntity<ApiResponse<Class>> createClass(CreateClassRequest request, String createdBy);
+    
+    ResponseEntity<ApiResponse<Class>> updateClass(Long id, UpdateClassRequest request, String updatedBy);
+    
+    ResponseEntity<ApiResponse<String>> deleteClass(Long id);
+    
+    ResponseEntity<ApiResponse<Class>> getClassById(Long id);
+    
+    ResponseEntity<ApiResponse<Page<Class>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable);
+}

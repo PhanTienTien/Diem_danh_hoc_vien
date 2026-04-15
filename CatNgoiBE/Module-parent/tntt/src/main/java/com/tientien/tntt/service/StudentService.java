@@ -1,0 +1,29 @@
+package com.tientien.tntt.service;
+
+import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.CreateStudentRequest;
+import com.tientien.tntt.dto.UpdateStudentRequest;
+import com.tientien.tntt.entity.Student;
+import com.tientien.common.enums.StudentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+
+public interface StudentService {
+    
+    ResponseEntity<ApiResponse<Student>> createStudent(CreateStudentRequest request, String createdBy);
+    
+    ResponseEntity<ApiResponse<Student>> updateStudent(Long id, UpdateStudentRequest request, String updatedBy);
+    
+    ResponseEntity<ApiResponse<String>> deleteStudent(Long id);
+    
+    ResponseEntity<ApiResponse<Student>> getStudentById(Long id);
+    
+    ResponseEntity<ApiResponse<Student>> getStudentByCode(String studentCode);
+    
+    ResponseEntity<ApiResponse<Student>> getStudentByQrCode(String qrCode);
+    
+    ResponseEntity<ApiResponse<Page<Student>>> getStudents(StudentStatus status, Pageable pageable);
+    
+    ResponseEntity<ApiResponse<Page<Student>>> searchStudents(String keyword, StudentStatus status, Pageable pageable);
+}

@@ -1,0 +1,64 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: tntt-management-system
+  
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/cat_ngoi}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:Tien@260704}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+      
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:pttien017@gmail.com}
+    password: ${MAIL_PASSWORD:hfbwvtzvwgvligho}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:my-super-secret-key-my-super-secret-key-123456}
+  access-token-expiration: ${JWT_ACCESS_EXPIRATION:3600}  # 1 hour
+  refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800}  # 7 days
+
+# OTP Configuration
+otp:
+  ttl: ${OTP_TTL:300}  # 5 minutes
+  length: ${OTP_LENGTH:6}
+
+# Logging
+logging:
+  level:
+    com.tientien: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
