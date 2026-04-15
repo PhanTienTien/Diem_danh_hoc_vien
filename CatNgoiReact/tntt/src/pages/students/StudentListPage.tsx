@@ -7,13 +7,13 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Ca
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Search, Plus, Edit, Trash2, QrCode, Eye } from 'lucide-react';
-import type { Student, CreateStudentRequest } from '../../types';
+import type { Student, CreateStudentRequest, UpdateStudentRequest, StudentStatus } from '../../types';
 
 export const StudentListPage: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('ALL');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [showModal, setShowModal] = useState(false);
@@ -82,7 +82,7 @@ export const StudentListPage: React.FC = () => {
   const handleSave = async (data: CreateStudentRequest) => {
     try {
       if (editingStudent) {
-        await studentService.updateStudent(editingStudent.id, data);
+        await studentService.updateStudent(editingStudent.id, data as UpdateStudentRequest);
         showToast('success', 'Cập nhật học sinh thành công');
       } else {
         await studentService.createStudent(data);
@@ -92,7 +92,16 @@ export const StudentListPage: React.FC = () => {
       setEditingStudent(null);
       loadStudents();
     } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi lưu học sinh');
+      const responseData = error.response?.data;
+      if (responseData?.data && typeof responseData.data === 'object') {
+        // Display field-level validation errors
+        const fieldErrors = Object.entries(responseData.data)
+          .map(([field, msg]) => `${field}: ${msg}`)
+          .join('\n');
+        showToast('error', `Lỗi xác thực:\n${fieldErrors}`);
+      } else {
+        showToast('error', responseData?.message || error.message || 'Lỗi khi lưu học sinh');
+      }
     }
   };
 
@@ -121,7 +130,8 @@ export const StudentListPage: React.FC = () => {
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="ACTIVE">Đang hoạt động</option>
-              <option value="INACTIVE">Ngừng hoạt động</option>
+              <option value="GRADUATED">Đã tốt nghiệp</option>
+              <option value="INACTIVE">Dừng hoạt động</option>
             </select>
             {canCreate && (
               <Button onClick={() => { setEditingStudent(null); setShowModal(true); }}>
@@ -140,10 +150,9 @@ export const StudentListPage: React.FC = () => {
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-3">Mã HS</th>
-                      <th className="text-left p-3">Họ</th>
-                      <th className="text-left p-3">Tên</th>
-                      <th className="text-left p-3">Lớp</th>
-                      <th className="text-left p-3">SĐT</th>
+                      <th className="text-left p-3">Họ và tên</th>
+                      <th className="text-left p-3">SĐT phụ huynh</th>
+                      <th className="text-left p-3">Ngày sinh</th>
                       <th className="text-left p-3">Trạng thái</th>
                       <th className="text-left p-3">Thao tác</th>
                     </tr>
@@ -152,15 +161,18 @@ export const StudentListPage: React.FC = () => {
                     {students.map((student) => (
                       <tr key={student.id} className="border-b hover:bg-gray-50">
                         <td className="p-3">{student.studentCode}</td>
-                        <td className="p-3">{student.lastName}</td>
-                        <td className="p-3">{student.firstName}</td>
-                        <td className="p-3">{student.className}</td>
-                        <td className="p-3">{student.phoneNumber}</td>
+                        <td className="p-3 font-medium text-blue-700">{student.fullName}</td>
+                        <td className="p-3">{student.parentPhone || '-'}</td>
+                        <td className="p-3">{student.dateOfBirth || '-'}</td>
                         <td className="p-3">
                           <span className={`px-2 py-1 rounded-full text-xs ${
-                            student.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                            student.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                            student.status === 'GRADUATED' ? 'bg-blue-100 text-blue-800' :
+                            'bg-red-100 text-red-800'
                           }`}>
-                            {student.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+                            {student.status === 'ACTIVE' ? 'Đang hoạt động' :
+                             student.status === 'GRADUATED' ? 'Đã tốt nghiệp' :
+                             'Dừng hoạt động'}
                           </span>
                         </td>
                         <td className="p-3">
@@ -240,17 +252,13 @@ const StudentForm: React.FC<{
   onCancel: () => void;
   readOnly?: boolean;
 }> = ({ student, onSave, onCancel, readOnly }) => {
-  const [formData, setFormData] = useState<CreateStudentRequest>(
-    student || {
-      studentCode: '',
-      firstName: '',
-      lastName: '',
-      dateOfBirth: '',
-      phoneNumber: '',
-      address: '',
-      className: '',
-    }
-  );
+  const [formData, setFormData] = useState<CreateStudentRequest>({
+    fullName: student?.fullName || '',
+    dateOfBirth: student?.dateOfBirth || '',
+    parentPhone: student?.parentPhone || '',
+    parentEmail: student?.parentEmail || '',
+    address: student?.address || '',
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,55 +268,45 @@ const StudentForm: React.FC<{
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <Input
-        label="Mã học sinh"
-        value={formData.studentCode}
-        onChange={(e) => setFormData({ ...formData, studentCode: e.target.value })}
+        label="Họ và tên"
+        value={formData.fullName}
+        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
         required
         disabled={readOnly}
+        placeholder="VD: Nguyễn Văn A"
       />
       <div className="grid grid-cols-2 gap-4">
         <Input
-          label="Họ"
-          value={formData.lastName}
-          onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+          label="Ngày sinh"
+          type="date"
+          value={formData.dateOfBirth}
+          onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
           required
           disabled={readOnly}
         />
         <Input
-          label="Tên"
-          value={formData.firstName}
-          onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+          label="SĐT phụ huynh"
+          value={formData.parentPhone}
+          onChange={(e) => setFormData({ ...formData, parentPhone: e.target.value })}
           required
           disabled={readOnly}
+          placeholder="VD: 0901234567"
         />
       </div>
       <Input
-        label="Ngày sinh"
-        type="date"
-        value={formData.dateOfBirth}
-        onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-        required
+        label="Email phụ huynh"
+        type="email"
+        value={formData.parentEmail || ''}
+        onChange={(e) => setFormData({ ...formData, parentEmail: e.target.value })}
         disabled={readOnly}
-      />
-      <Input
-        label="Số điện thoại"
-        value={formData.phoneNumber}
-        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-        required
-        disabled={readOnly}
+        placeholder="VD: phuhuynh@email.com (không bắt buộc)"
       />
       <Input
         label="Địa chỉ"
-        value={formData.address}
+        value={formData.address || ''}
         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
         disabled={readOnly}
-      />
-      <Input
-        label="Lớp"
-        value={formData.className}
-        onChange={(e) => setFormData({ ...formData, className: e.target.value })}
-        required
-        disabled={readOnly}
+        placeholder="VD: 123 Đường ABC, Quận 1, TP.HCM (không bắt buộc)"
       />
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -324,6 +322,24 @@ const StudentView: React.FC<{
   student: Student;
   onClose: () => void;
 }> = ({ student, onClose }) => {
+  const getStatusLabel = (status: StudentStatus) => {
+    const labels = {
+      ACTIVE: 'Đang hoạt động',
+      GRADUATED: 'Đã tốt nghiệp',
+      INACTIVE: 'Dừng hoạt động',
+    };
+    return labels[status];
+  };
+
+  const getStatusColor = (status: StudentStatus) => {
+    const colors = {
+      ACTIVE: 'bg-green-100 text-green-800',
+      GRADUATED: 'bg-blue-100 text-blue-800',
+      INACTIVE: 'bg-red-100 text-red-800',
+    };
+    return colors[status];
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
@@ -332,31 +348,41 @@ const StudentView: React.FC<{
           <p className="mt-1 p-2 bg-gray-50 rounded border">{student.studentCode}</p>
         </div>
         <div>
-          <label className="text-sm font-medium text-gray-700">Lớp</label>
-          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.className}</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-sm font-medium text-gray-700">Họ</label>
-          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.lastName}</p>
-        </div>
-        <div>
-          <label className="text-sm font-medium text-gray-700">Tên</label>
-          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.firstName}</p>
+          <label className="text-sm font-medium text-gray-700">Mã QR</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border font-mono text-xs">{student.qrCode}</p>
         </div>
       </div>
       <div>
-        <label className="text-sm font-medium text-gray-700">Số điện thoại</label>
-        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.phoneNumber}</p>
+        <label className="text-sm font-medium text-gray-700">Họ và tên</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border font-medium text-blue-700">{student.fullName}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-sm font-medium text-gray-700">Ngày sinh</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.dateOfBirth || '-'}</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700">Ngày tham gia</label>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{student.joinDate || '-'}</p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">SĐT phụ huynh</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.parentPhone || '-'}</p>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Email phụ huynh</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.parentEmail || '-'}</p>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Địa chỉ</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.address || '-'}</p>
       </div>
       <div>
         <label className="text-sm font-medium text-gray-700">Trạng thái</label>
         <p className="mt-1">
-          <span className={`px-2 py-1 rounded-full text-xs ${
-            student.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-          }`}>
-            {student.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+          <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(student.status)}`}>
+            {getStatusLabel(student.status)}
           </span>
         </p>
       </div>

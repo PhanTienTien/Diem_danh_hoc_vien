@@ -59,32 +59,35 @@ export interface User {
 }
 
 // Student Types
-export type StudentStatus = 'ACTIVE' | 'INACTIVE';
+export type StudentStatus = 'ACTIVE' | 'INACTIVE' | 'GRADUATED';
 
 export interface Student {
   id: number;
   studentCode: string;
-  firstName: string;
-  lastName: string;
-  dateOfBirth: string;
-  phoneNumber: string;
-  address: string;
-  className: string;
-  status: StudentStatus;
   qrCode: string;
+  fullName: string;
+  dateOfBirth?: string;
+  parentPhone?: string;
+  parentEmail?: string;
+  address?: string;
+  status: StudentStatus;
+  joinDate?: string;
 }
 
 export interface CreateStudentRequest {
-  studentCode: string;
-  firstName: string;
-  lastName: string;
+  fullName: string;
   dateOfBirth: string;
-  phoneNumber: string;
-  address: string;
-  className: string;
+  parentPhone: string;
+  parentEmail?: string;
+  address?: string;
 }
 
-export interface UpdateStudentRequest extends CreateStudentRequest {
+export interface UpdateStudentRequest {
+  fullName?: string;
+  dateOfBirth?: string;
+  parentPhone?: string;
+  parentEmail?: string;
+  address?: string;
   status?: StudentStatus;
 }
 

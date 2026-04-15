@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { 
   LayoutDashboard, 
@@ -14,11 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
-interface LayoutProps {
-  children?: React.ReactNode;
-}
-
-export const Layout: React.FC<LayoutProps> = ({ children }) => {
+export const Layout: React.FC = () => {
   const { user, logout, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,7 +38,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   ];
 
   if (!isAuthenticated) {
-    return <>{children}</>;
+    return <Outlet />;
   }
 
   return (
@@ -124,7 +120,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Main content */}
       <main className="lg:ml-64 min-h-screen">
-        <div className="pt-16 lg:pt-0">{children}</div>
+        <div className="pt-16 lg:pt-0"><Outlet /></div>
       </main>
 
       {/* Overlay for mobile */}
