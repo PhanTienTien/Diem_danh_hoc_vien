@@ -53,13 +53,13 @@ export const AttendancePage: React.FC = () => {
   }, [selectedDate, statusFilter]);
 
   useEffect(() => {
-    if (selectedClass) {
+    if (selectedClass && classes.length > 0) {
       loadClassStudents(selectedClass);
     } else {
       setClassStudents([]);
       setAttendanceData({});
     }
-  }, [selectedClass]);
+  }, [selectedClass, classes]);
 
   useEffect(() => {
     // Initialize attendance data when class students or existing attendance changes
@@ -101,9 +101,12 @@ export const AttendancePage: React.FC = () => {
 
   const loadClassStudents = async (classId: number) => {
     try {
-      const currentYear = new Date().getFullYear();
-      const academicYear = `${currentYear}-${currentYear + 1}`;
+      // Get academicYear from the selected class, not from current date
+      const selectedClassObj = classes.find(c => c.id === classId);
+      const academicYear = selectedClassObj?.academicYear;
+
       const response = await studentService.getStudentsByClass(classId, academicYear);
+
       if (response.success) {
         setClassStudents(response.data);
       } else {

@@ -292,29 +292,30 @@ public class StudentServiceImpl implements StudentService {
     }
     
     @Override
-    public ResponseEntity<ApiResponse<List<Student>>> getStudentsByClass(Long classId, String academicYear) {
+    public ResponseEntity<ApiResponse<List<StudentDTO>>> getStudentsByClass(Long classId, String academicYear) {
         try {
             // Verify class exists
             classRepository.findById(classId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
-            
+
             List<Enrollment> enrollments;
             if (academicYear != null && !academicYear.isEmpty()) {
                 enrollments = enrollmentRepository.findByClassEntityIdAndAcademicYear(classId, academicYear);
             } else {
                 enrollments = enrollmentRepository.findByClassEntityId(classId);
             }
-            
-            List<Student> students = enrollments.stream()
+
+            List<StudentDTO> students = enrollments.stream()
                     .map(Enrollment::getStudent)
                     .filter(student -> !student.getIsDeleted())
+                    .map(this::convertToDTO)
                     .collect(Collectors.toList());
-            
+
             log.info("Fetched {} students for class {}", students.size(), classId);
-            
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Students retrieved successfully", students));
-                    
+
         } catch (BusinessException e) {
             log.error("Business error while fetching students by class: {}", e.getMessage());
             return ResponseEntity.badRequest()

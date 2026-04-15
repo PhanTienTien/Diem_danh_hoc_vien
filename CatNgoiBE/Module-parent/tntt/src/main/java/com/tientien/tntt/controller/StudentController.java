@@ -76,7 +76,7 @@ public class StudentController {
     }
     
     @GetMapping("/class/{classId}")
-    public ResponseEntity<ApiResponse<java.util.List<Student>>> getStudentsByClass(
+    public ResponseEntity<ApiResponse<java.util.List<StudentDTO>>> getStudentsByClass(
             @PathVariable Long classId,
             @RequestParam(required = false) String academicYear) {
         return studentService.getStudentsByClass(classId, academicYear);

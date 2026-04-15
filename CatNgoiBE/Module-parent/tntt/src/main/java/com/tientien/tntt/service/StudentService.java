@@ -30,5 +30,5 @@ public interface StudentService {
 
     ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable);
     
-    ResponseEntity<ApiResponse<List<Student>>> getStudentsByClass(Long classId, String academicYear);
+    ResponseEntity<ApiResponse<List<StudentDTO>>> getStudentsByClass(Long classId, String academicYear);
 }
