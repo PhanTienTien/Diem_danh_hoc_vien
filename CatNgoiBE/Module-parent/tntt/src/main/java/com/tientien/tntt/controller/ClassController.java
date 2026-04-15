@@ -38,7 +38,7 @@ public class ClassController {
     }
     
     @GetMapping("/{id}/glv")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getClassGLVs(@PathVariable Long id) {
         ResponseEntity<ApiResponse<Class>> classResponse = classService.getClassById(id);
         if (classResponse.getStatusCode().is2xxSuccessful() && classResponse.getBody().getData() != null) {
@@ -50,7 +50,7 @@ public class ClassController {
     }
     
     @GetMapping("/{id}/leader")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<GLV>> getClassLeader(@PathVariable Long id) {
         ResponseEntity<ApiResponse<Class>> classResponse = classService.getClassById(id);
         if (classResponse.getStatusCode().is2xxSuccessful() && classResponse.getBody().getData() != null) {

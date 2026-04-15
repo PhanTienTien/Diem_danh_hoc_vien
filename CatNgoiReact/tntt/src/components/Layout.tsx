@@ -14,7 +14,7 @@ import {
 import { cn } from '../utils/cn';
 
 interface LayoutProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export const Layout: React.FC<LayoutProps> = ({ children }) => {

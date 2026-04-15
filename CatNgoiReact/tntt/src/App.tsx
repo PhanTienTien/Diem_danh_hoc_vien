@@ -8,56 +8,45 @@ import { StudentListPage } from './pages/students';
 import { ClassListPage } from './pages/classes';
 import { GlvListPage } from './pages/glv';
 import { AttendancePage } from './pages/attendance';
+import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
-  return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
-          <Routes>
-            {/* Public routes */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            
-            {/* Protected routes */}
-            <Route path="/" element={
-              <Layout>
-                <Navigate to="/dashboard" replace />
-              </Layout>
-            } />
-            <Route path="/dashboard" element={
-              <Layout>
-                <Dashboard />
-              </Layout>
-            } />
-            <Route path="/students" element={
-              <Layout>
-                <StudentListPage />
-              </Layout>
-            } />
-            <Route path="/classes" element={
-              <Layout>
-                <ClassListPage />
-              </Layout>
-            } />
-            <Route path="/glv" element={
-              <Layout>
-                <GlvListPage />
-              </Layout>
-            } />
-            <Route path="/attendance" element={
-              <Layout>
-                <AttendancePage />
-              </Layout>
-            } />
-            
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </ToastProvider>
-      </AuthProvider>
-    </BrowserRouter>
-  );
+    return (
+        <BrowserRouter>
+            <AuthProvider>
+                <ToastProvider>
+                    <Routes>
+
+                        {/* ===== Public Routes ===== */}
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<RegisterPage />} />
+
+                        {/* ===== Protected Routes ===== */}
+                        <Route
+                            element={
+                                <ProtectedRoute>
+                                    <Layout />
+                                </ProtectedRoute>
+                            }
+                        >
+                            <Route path="/dashboard" element={<Dashboard />} />
+                            <Route path="/students" element={<StudentListPage />} />
+                            <Route path="/classes" element={<ClassListPage />} />
+                            <Route path="/glv" element={<GlvListPage />} />
+                            <Route path="/attendance" element={<AttendancePage />} />
+                        </Route>
+
+                        {/* ===== Default Route ===== */}
+                        <Route path="/" element={<Navigate to="/login" replace />} />
+
+                        {/* ===== Fallback ===== */}
+                        <Route path="*" element={<Navigate to="/login" replace />} />
+
+                    </Routes>
+                </ToastProvider>
+            </AuthProvider>
+        </BrowserRouter>
+    );
 }
 
 export default App;

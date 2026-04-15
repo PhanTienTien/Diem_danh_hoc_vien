@@ -68,7 +68,7 @@ public class GLVController {
     }
     
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getAllGLVs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -77,13 +77,13 @@ public class GLVController {
     }
     
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> searchGLV(@RequestParam String keyword) {
         return glvService.searchGLV(keyword);
     }
     
     @GetMapping("/leaders")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getAllLeaders() {
         return glvService.getAllLeaders();
     }

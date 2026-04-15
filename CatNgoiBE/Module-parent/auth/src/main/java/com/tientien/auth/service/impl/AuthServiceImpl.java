@@ -36,7 +36,7 @@ public class AuthServiceImpl implements AuthService {
     
     private static final String BLACKLIST_PREFIX = "blacklist:";
     private static final String REFRESH_TOKEN_PREFIX = "refresh_token:";
-    private static final String TEMP_ENCRYPTION_KEY = "temp-reg-key-2024";
+    private static final String TEMP_ENCRYPTION_KEY = "temp-reg-key-16b";
     
     private String encryptPassword(String password) {
         try {
