@@ -73,6 +73,11 @@ export interface Student {
   address?: string;
   status: StudentStatus;
   joinDate?: string;
+  classInfo?: {
+    id: number;
+    className: string;
+    academicYear: string;
+  };
 }
 
 export interface CreateStudentRequest {
@@ -83,6 +88,8 @@ export interface CreateStudentRequest {
   parentPhone: string;
   parentEmail?: string;
   address?: string;
+  classId?: number;
+  academicYear?: string;
 }
 
 export interface UpdateStudentRequest {
@@ -103,6 +110,12 @@ export interface Class {
   academicYear: string;
   gradeLevel: number;
   leaderGlvId: number;
+  leaderGlv?: {
+    id: number;
+    christianName: string;
+    fullName: string;
+    phoneNumber: string;
+  };
 }
 
 export interface CreateClassRequest {
@@ -144,12 +157,15 @@ export interface Attendance {
   student: {
     id: number;
     studentCode: string;
-    firstName: string;
-    lastName: string;
+    christianName?: string;
+    fullName: string;
+    firstName?: string;
+    lastName?: string;
   };
   attendanceDate: string;
   status: AttendanceStatus;
   notes: string;
+  checkInTime?: string;
 }
 
 export interface CreateAttendanceRequest {

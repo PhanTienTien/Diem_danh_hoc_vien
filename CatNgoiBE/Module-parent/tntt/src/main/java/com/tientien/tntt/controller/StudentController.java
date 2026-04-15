@@ -3,6 +3,7 @@ package com.tientien.tntt.controller;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.enums.StudentStatus;
 import com.tientien.tntt.dto.CreateStudentRequest;
+import com.tientien.tntt.dto.StudentDTO;
 import com.tientien.tntt.dto.UpdateStudentRequest;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.service.StudentService;
@@ -54,7 +55,7 @@ public class StudentController {
     }
     
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<Student>>> getStudents(
+    public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(
             @RequestParam(required = false) StudentStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -64,7 +65,7 @@ public class StudentController {
     }
     
     @GetMapping("/search")
-    public ResponseEntity<ApiResponse<Page<Student>>> searchStudents(
+    public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) StudentStatus status,
             @RequestParam(defaultValue = "0") int page,
@@ -72,6 +73,13 @@ public class StudentController {
         
         Pageable pageable = PageRequest.of(page, size);
         return studentService.searchStudents(keyword, status, pageable);
+    }
+    
+    @GetMapping("/class/{classId}")
+    public ResponseEntity<ApiResponse<java.util.List<Student>>> getStudentsByClass(
+            @PathVariable Long classId,
+            @RequestParam(required = false) String academicYear) {
+        return studentService.getStudentsByClass(classId, academicYear);
     }
     
     private String getCurrentUsername() {

@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS students (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     student_code VARCHAR(20) NOT NULL UNIQUE,
     qr_code VARCHAR(255) NOT NULL UNIQUE,
+    christian_name VARCHAR(50) NULL,
     full_name VARCHAR(100) NOT NULL,
     date_of_birth DATE NULL,
     parent_phone VARCHAR(20) NULL,

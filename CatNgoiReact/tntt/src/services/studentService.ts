@@ -51,4 +51,10 @@ export const studentService = {
     const response = await api.get<ApiResponse<PageResponse<Student>>>('/api/students/search', { params });
     return response.data;
   },
+
+  getStudentsByClass: async (classId: number, academicYear?: string): Promise<ApiResponse<Student[]>> => {
+    const params = academicYear ? { academicYear } : undefined;
+    const response = await api.get<ApiResponse<Student[]>>(`/api/students/class/${classId}`, { params });
+    return response.data;
+  },
 };

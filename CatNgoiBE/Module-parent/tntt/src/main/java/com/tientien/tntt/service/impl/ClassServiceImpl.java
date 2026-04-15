@@ -4,10 +4,13 @@ import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.util.ValidatorUtil;
+import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
 import com.tientien.tntt.entity.Class;
+import com.tientien.tntt.entity.GLV;
 import com.tientien.tntt.repository.ClassRepository;
+import com.tientien.tntt.repository.GLVRepository;
 import com.tientien.tntt.service.ClassService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,8 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ClassServiceImpl implements ClassService {
-    
+
     private final ClassRepository classRepository;
+    private final GLVRepository glvRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassServiceImpl.class);
@@ -131,15 +135,16 @@ public class ClassServiceImpl implements ClassService {
     }
     
     @Override
-    public ResponseEntity<ApiResponse<Class>> getClassById(Long id) {
+    public ResponseEntity<ApiResponse<ClassDTO>> getClassById(Long id) {
         try {
             Class classEntity = classRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
             log.info("Fetched class: {} - {}", classEntity.getClassName(), classEntity.getAcademicYear());
-            
+
+            ClassDTO classDTO = convertToDTO(classEntity);
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Class retrieved successfully", classEntity));
-                    
+                    .body(ApiResponse.success("Class retrieved successfully", classDTO));
+
         } catch (BusinessException e) {
             log.error("Business error while fetching class: {}", e.getMessage());
             return ResponseEntity.badRequest()
@@ -152,14 +157,15 @@ public class ClassServiceImpl implements ClassService {
     }
     
     @Override
-    public ResponseEntity<ApiResponse<Page<Class>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable) {
+    public ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable) {
         try {
             Page<Class> classes = classRepository.searchClasses(academicYear, gradeLevel, keyword, pageable);
-            log.info("Search completed with {} results", classes.getTotalElements());
-            
+            Page<ClassDTO> classDTOs = classes.map(this::convertToDTO);
+            log.info("Search completed with {} results", classDTOs.getTotalElements());
+
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Class search completed successfully", classes));
-                    
+                    .body(ApiResponse.success("Class search completed successfully", classDTOs));
+
         } catch (Exception e) {
             log.error("Error while searching classes: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
@@ -170,9 +176,36 @@ public class ClassServiceImpl implements ClassService {
     private void validateCreateClassRequest(CreateClassRequest request) {
         ValidatorUtil.validateNotBlank(request.getClassName(), "Class name");
         ValidatorUtil.validateNotBlank(request.getAcademicYear(), "Academic year");
-        
+
         if (request.getGradeLevel() == null || request.getGradeLevel() < 1 || request.getGradeLevel() > 12) {
             throw new BusinessException(ErrorCode.INVALID_GRADE_LEVEL);
         }
+    }
+
+    private ClassDTO convertToDTO(Class classEntity) {
+        ClassDTO.GlvInfoDTO leaderGlv = null;
+        if (classEntity.getLeaderGlvId() != null) {
+            GLV glv = glvRepository.findById(classEntity.getLeaderGlvId()).orElse(null);
+            if (glv != null) {
+                leaderGlv = ClassDTO.GlvInfoDTO.builder()
+                        .id(glv.getId())
+                        .christianName(glv.getChristianName())
+                        .fullName(glv.getFullName())
+                        .phoneNumber(glv.getPhoneNumber())
+                        .build();
+            }
+        }
+
+        return ClassDTO.builder()
+                .id(classEntity.getId())
+                .className(classEntity.getClassName())
+                .academicYear(classEntity.getAcademicYear())
+                .gradeLevel(classEntity.getGradeLevel())
+                .teacherId(classEntity.getTeacherId())
+                .maxStudents(classEntity.getMaxStudents())
+                .description(classEntity.getDescription())
+                .leaderGlvId(classEntity.getLeaderGlvId())
+                .leaderGlv(leaderGlv)
+                .build();
     }
 }

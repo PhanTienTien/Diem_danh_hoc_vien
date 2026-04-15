@@ -34,6 +34,10 @@ public class CreateStudentRequest {
     @Size(max = 200, message = "Address must not exceed 200 characters")
     private String address;
 
+    private Long classId;
+
+    private String academicYear;
+
     // Manual getters and setters to bypass Lombok issues
     public String getStudentCode() {
         return studentCode;
@@ -89,5 +93,21 @@ public class CreateStudentRequest {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public Long getClassId() {
+        return classId;
+    }
+
+    public void setClassId(Long classId) {
+        this.classId = classId;
+    }
+
+    public String getAcademicYear() {
+        return academicYear;
+    }
+
+    public void setAcademicYear(String academicYear) {
+        this.academicYear = academicYear;
     }
 }

@@ -1,6 +1,7 @@
 package com.tientien.tntt.service;
 
 import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
 import com.tientien.tntt.entity.Class;
@@ -16,7 +17,7 @@ public interface ClassService {
     
     ResponseEntity<ApiResponse<String>> deleteClass(Long id);
     
-    ResponseEntity<ApiResponse<Class>> getClassById(Long id);
-    
-    ResponseEntity<ApiResponse<Page<Class>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable);
+    ResponseEntity<ApiResponse<ClassDTO>> getClassById(Long id);
+
+    ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable);
 }

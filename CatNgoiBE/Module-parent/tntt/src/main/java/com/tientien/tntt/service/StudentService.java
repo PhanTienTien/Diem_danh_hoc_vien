@@ -2,12 +2,15 @@ package com.tientien.tntt.service;
 
 import com.tientien.common.response.ApiResponse;
 import com.tientien.tntt.dto.CreateStudentRequest;
+import com.tientien.tntt.dto.StudentDTO;
 import com.tientien.tntt.dto.UpdateStudentRequest;
 import com.tientien.tntt.entity.Student;
 import com.tientien.common.enums.StudentStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+
+import java.util.List;
 
 public interface StudentService {
     
@@ -23,7 +26,9 @@ public interface StudentService {
     
     ResponseEntity<ApiResponse<Student>> getStudentByQrCode(String qrCode);
     
-    ResponseEntity<ApiResponse<Page<Student>>> getStudents(StudentStatus status, Pageable pageable);
+    ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(StudentStatus status, Pageable pageable);
+
+    ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable);
     
-    ResponseEntity<ApiResponse<Page<Student>>> searchStudents(String keyword, StudentStatus status, Pageable pageable);
+    ResponseEntity<ApiResponse<List<Student>>> getStudentsByClass(Long classId, String academicYear);
 }

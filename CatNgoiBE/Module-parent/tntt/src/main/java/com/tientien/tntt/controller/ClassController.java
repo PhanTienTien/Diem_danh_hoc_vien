@@ -1,6 +1,7 @@
 package com.tientien.tntt.controller;
 
 import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
 import com.tientien.tntt.entity.Class;
@@ -33,14 +34,14 @@ public class ClassController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Class>> getClass(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ClassDTO>> getClass(@PathVariable Long id) {
         return classService.getClassById(id);
     }
     
     @GetMapping("/{id}/glv")
     @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getClassGLVs(@PathVariable Long id) {
-        ResponseEntity<ApiResponse<Class>> classResponse = classService.getClassById(id);
+        ResponseEntity<ApiResponse<ClassDTO>> classResponse = classService.getClassById(id);
         if (classResponse.getStatusCode().is2xxSuccessful() && classResponse.getBody().getData() != null) {
             String className = classResponse.getBody().getData().getClassName();
             return glvService.getGLVsByClass(className);
@@ -48,11 +49,11 @@ public class ClassController {
         return ResponseEntity.badRequest()
                 .body(ApiResponse.error("Class not found", "Class not found"));
     }
-    
+
     @GetMapping("/{id}/leader")
     @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<GLV>> getClassLeader(@PathVariable Long id) {
-        ResponseEntity<ApiResponse<Class>> classResponse = classService.getClassById(id);
+        ResponseEntity<ApiResponse<ClassDTO>> classResponse = classService.getClassById(id);
         if (classResponse.getStatusCode().is2xxSuccessful() && classResponse.getBody().getData() != null) {
             String className = classResponse.getBody().getData().getClassName();
             return glvService.getLeaderByClass(className);
@@ -75,7 +76,7 @@ public class ClassController {
     }
     
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<Class>>> getClasses(
+    public ResponseEntity<ApiResponse<Page<ClassDTO>>> getClasses(
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer gradeLevel,
             @RequestParam(defaultValue = "0") int page,
@@ -85,7 +86,7 @@ public class ClassController {
     }
     
     @GetMapping("/search")
-    public ResponseEntity<ApiResponse<Page<Class>>> searchClasses(
+    public ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer gradeLevel,
             @RequestParam(required = false) String keyword,

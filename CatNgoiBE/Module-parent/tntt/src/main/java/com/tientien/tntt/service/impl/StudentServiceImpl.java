@@ -6,8 +6,13 @@ import com.tientien.common.exception.ErrorCode;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.util.ValidatorUtil;
 import com.tientien.tntt.dto.CreateStudentRequest;
+import com.tientien.tntt.dto.StudentDTO;
 import com.tientien.tntt.dto.UpdateStudentRequest;
+import com.tientien.tntt.entity.Class;
+import com.tientien.tntt.entity.Enrollment;
 import com.tientien.tntt.entity.Student;
+import com.tientien.tntt.repository.ClassRepository;
+import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.StudentRepository;
 import com.tientien.tntt.service.StudentService;
 import lombok.RequiredArgsConstructor;
@@ -20,13 +25,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class StudentServiceImpl implements StudentService {
     
     private final StudentRepository studentRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final ClassRepository classRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(StudentServiceImpl.class);
@@ -60,6 +69,29 @@ public class StudentServiceImpl implements StudentService {
             
             Student savedStudent = studentRepository.save(student);
             log.info("Student created: {} with code: {}", savedStudent.getFullName(), savedStudent.getStudentCode());
+            
+            // Create enrollment if classId is provided
+            if (request.getClassId() != null) {
+                Class classEntity = classRepository.findById(request.getClassId())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND, "Class not found"));
+                
+                String academicYear = request.getAcademicYear();
+                if (academicYear == null || academicYear.isEmpty()) {
+                    academicYear = LocalDate.now().getYear() + "-" + (LocalDate.now().getYear() + 1);
+                }
+                
+                Enrollment enrollment = Enrollment.builder()
+                        .student(savedStudent)
+                        .classEntity(classEntity)
+                        .academicYear(academicYear)
+                        .enrollDate(LocalDate.now().atStartOfDay())
+                        .createdBy(createdBy)
+                        .build();
+                
+                enrollmentRepository.save(enrollment);
+                log.info("Student {} enrolled in class {} for year {}", 
+                        savedStudent.getFullName(), classEntity.getClassName(), academicYear);
+            }
             
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Student created successfully", savedStudent));
@@ -220,7 +252,7 @@ public class StudentServiceImpl implements StudentService {
     }
     
     @Override
-    public ResponseEntity<ApiResponse<Page<Student>>> getStudents(StudentStatus status, Pageable pageable) {
+    public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(StudentStatus status, Pageable pageable) {
         try {
             Page<Student> students;
             if (status != null) {
@@ -228,10 +260,12 @@ public class StudentServiceImpl implements StudentService {
             } else {
                 students = studentRepository.findAll(pageable);
             }
-            log.info("Fetched {} students", students.getTotalElements());
+            
+            Page<StudentDTO> studentDTOs = students.map(this::convertToDTO);
+            log.info("Fetched {} students", studentDTOs.getTotalElements());
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Students retrieved successfully", students));
+                    .body(ApiResponse.success("Students retrieved successfully", studentDTOs));
                     
         } catch (Exception e) {
             log.error("Error while fetching students: {}", e.getMessage(), e);
@@ -241,18 +275,54 @@ public class StudentServiceImpl implements StudentService {
     }
     
     @Override
-    public ResponseEntity<ApiResponse<Page<Student>>> searchStudents(String keyword, StudentStatus status, Pageable pageable) {
+    public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable) {
         try {
             Page<Student> students = studentRepository.searchStudents(keyword, status, pageable);
-            log.info("Search completed with {} results", students.getTotalElements());
+            Page<StudentDTO> studentDTOs = students.map(this::convertToDTO);
+            log.info("Search completed with {} results", studentDTOs.getTotalElements());
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Student search completed successfully", students));
+                    .body(ApiResponse.success("Student search completed successfully", studentDTOs));
                     
         } catch (Exception e) {
             log.error("Error while searching students: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to search students"));
+        }
+    }
+    
+    @Override
+    public ResponseEntity<ApiResponse<List<Student>>> getStudentsByClass(Long classId, String academicYear) {
+        try {
+            // Verify class exists
+            classRepository.findById(classId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            
+            List<Enrollment> enrollments;
+            if (academicYear != null && !academicYear.isEmpty()) {
+                enrollments = enrollmentRepository.findByClassEntityIdAndAcademicYear(classId, academicYear);
+            } else {
+                enrollments = enrollmentRepository.findByClassEntityId(classId);
+            }
+            
+            List<Student> students = enrollments.stream()
+                    .map(Enrollment::getStudent)
+                    .filter(student -> !student.getIsDeleted())
+                    .collect(Collectors.toList());
+            
+            log.info("Fetched {} students for class {}", students.size(), classId);
+            
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Students retrieved successfully", students));
+                    
+        } catch (BusinessException e) {
+            log.error("Business error while fetching students by class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Error while fetching students by class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch students by class"));
         }
     }
     
@@ -290,5 +360,39 @@ public class StudentServiceImpl implements StudentService {
         } while (studentRepository.existsByQrCode(qrCode));
         
         return qrCode;
+    }
+    
+    private StudentDTO convertToDTO(Student student) {
+        // Find the most recent enrollment for class info
+        List<Enrollment> enrollments = enrollmentRepository.findByStudentId(student.getId());
+        Enrollment enrollment = enrollments.stream()
+                .sorted((e1, e2) -> e2.getEnrollDate().compareTo(e1.getEnrollDate()))
+                .findFirst()
+                .orElse(null);
+
+        StudentDTO.ClassInfoDTO classInfo = null;
+        if (enrollment != null && enrollment.getClassEntity() != null) {
+            Class cls = enrollment.getClassEntity();
+            classInfo = StudentDTO.ClassInfoDTO.builder()
+                    .id(cls.getId())
+                    .className(cls.getClassName())
+                    .academicYear(enrollment.getAcademicYear())
+                    .build();
+        }
+
+        return StudentDTO.builder()
+                .id(student.getId())
+                .studentCode(student.getStudentCode())
+                .qrCode(student.getQrCode())
+                .christianName(student.getChristianName())
+                .fullName(student.getFullName())
+                .dateOfBirth(student.getDateOfBirth())
+                .parentPhone(student.getParentPhone())
+                .parentEmail(student.getParentEmail())
+                .address(student.getAddress())
+                .status(student.getStatus())
+                .joinDate(student.getJoinDate())
+                .classInfo(classInfo)
+                .build();
     }
 }

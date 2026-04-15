@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
@@ -6,7 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
-import { Search, Plus, Edit, Trash2, Users, Eye } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, Users, Eye, UserPlus } from 'lucide-react';
 import type { Class, CreateClassRequest } from '../../types';
 
 export const ClassListPage: React.FC = () => {
@@ -22,6 +23,7 @@ export const ClassListPage: React.FC = () => {
   const [viewingClass, setViewingClass] = useState<Class | null>(null);
   const { showToast } = useToast();
   const { canCreate, canEdit, canDelete, isUser } = usePermissions();
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadClasses();
@@ -161,9 +163,26 @@ export const ClassListPage: React.FC = () => {
                         <td className="p-3 font-medium">{cls.className}</td>
                         <td className="p-3">{cls.academicYear}</td>
                         <td className="p-3">{cls.gradeLevel}</td>
-                        <td className="p-3">{cls.leaderGlvId || '-'}</td>
+                        <td className="p-3">
+                          {cls.leaderGlv ? (
+                            <div className="flex flex-col">
+                              <span className="font-medium text-blue-700">{cls.leaderGlv.christianName || ''} {cls.leaderGlv.fullName}</span>
+                              <span className="text-xs text-gray-500">{cls.leaderGlv.phoneNumber}</span>
+                            </div>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
                         <td className="p-3">
                           <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
+                              title="Thêm học sinh vào lớp"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                            </Button>
                             {isUser ? (
                               <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
                                 <Eye className="w-4 h-4" />
@@ -319,8 +338,14 @@ const ClassView: React.FC<{
         </div>
       </div>
       <div>
-        <label className="text-sm font-medium text-gray-700">GLV Trưởng ID</label>
-        <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.leaderGlvId || '-'}</p>
+        <label className="text-sm font-medium text-gray-700">GLV Trưởng</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">
+          {classData.leaderGlv ? (
+            <span>{classData.leaderGlv.christianName || ''} {classData.leaderGlv.fullName} ({classData.leaderGlv.phoneNumber})</span>
+          ) : (
+            <span className="text-gray-400">-</span>
+          )}
+        </p>
       </div>
       <div className="flex gap-2 justify-end pt-4">
         <Button variant="outline" onClick={onClose}>Đóng</Button>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { studentService } from '../../services/studentService';
+import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -7,11 +9,12 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Ca
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Search, Plus, Edit, Trash2, QrCode, Eye, RefreshCw, Download } from 'lucide-react';
-import type { Student, CreateStudentRequest, UpdateStudentRequest, StudentStatus } from '../../types';
+import type { Student, CreateStudentRequest, UpdateStudentRequest, StudentStatus, Class } from '../../types';
 import QRCode from 'qrcode';
 
 export const StudentListPage: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('ALL');
@@ -20,12 +23,35 @@ export const StudentListPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
+  const [preselectedClass, setPreselectedClass] = useState<Class | null>(null);
   const { showToast } = useToast();
   const { canCreate, canEdit, canDelete, isUser } = usePermissions();
+  const location = useLocation();
 
   useEffect(() => {
     loadStudents();
-  }, [page, statusFilter]);
+    loadClasses();
+
+    // Handle preselected class from navigation state (e.g., from ClassListPage)
+    const navState = location.state as { preselectedClass?: Class } | null;
+    if (navState?.preselectedClass) {
+      setPreselectedClass(navState.preselectedClass);
+      setShowModal(true);
+      // Clear the state so it doesn't reopen on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [page, statusFilter, location.state]);
+
+  const loadClasses = async () => {
+    try {
+      const response = await classService.getAllClasses({ size: 100 });
+      if (response.success) {
+        setClasses(response.data.content);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách lớp');
+    }
+  };
 
   const loadStudents = async () => {
     setIsLoading(true);
@@ -208,6 +234,7 @@ export const StudentListPage: React.FC = () => {
                       <th className="text-left p-3">Mã HS</th>
                       <th className="text-left p-3">Tên Thánh</th>
                       <th className="text-left p-3">Họ và tên</th>
+                      <th className="text-left p-3">Lớp</th>
                       <th className="text-left p-3">SĐT phụ huynh</th>
                       <th className="text-left p-3">Ngày sinh</th>
                       <th className="text-left p-3">Trạng thái</th>
@@ -220,6 +247,15 @@ export const StudentListPage: React.FC = () => {
                         <td className="p-3">{student.studentCode}</td>
                         <td className="p-3 font-medium text-blue-700">{student.christianName || '-'}</td>
                         <td className="p-3">{student.fullName}</td>
+                        <td className="p-3">
+                          {student.classInfo ? (
+                            <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">
+                              {student.classInfo.className}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
                         <td className="p-3">{student.parentPhone || '-'}</td>
                         <td className="p-3">{student.dateOfBirth || '-'}</td>
                         <td className="p-3">
@@ -298,8 +334,10 @@ export const StudentListPage: React.FC = () => {
           <StudentForm
             student={editingStudent}
             allStudents={students}
+            classes={classes}
+            preselectedClass={preselectedClass}
             onSave={handleSave}
-            onCancel={() => { setShowModal(false); setEditingStudent(null); }}
+            onCancel={() => { setShowModal(false); setEditingStudent(null); setPreselectedClass(null); }}
             readOnly={!canEdit && !!editingStudent}
           />
         )}
@@ -405,10 +443,13 @@ const generateNextStudentCode = (existingStudents: Student[]): string => {
 const StudentForm: React.FC<{
   student?: Student | null;
   allStudents?: Student[];
+  classes?: Class[];
+  preselectedClass?: Class | null;
   onSave: (data: CreateStudentRequest) => void;
   onCancel: () => void;
   readOnly?: boolean;
-}> = ({ student, allStudents = [], onSave, onCancel, readOnly }) => {
+}> = ({ student, allStudents = [], classes = [], preselectedClass, onSave, onCancel, readOnly }) => {
+  const currentYear = new Date().getFullYear().toString();
   const [formData, setFormData] = useState<CreateStudentRequest>({
     studentCode: student?.studentCode || generateNextStudentCode(allStudents),
     christianName: student?.christianName || '',
@@ -417,6 +458,8 @@ const StudentForm: React.FC<{
     parentPhone: student?.parentPhone || '',
     parentEmail: student?.parentEmail || '',
     address: student?.address || '',
+    classId: student?.classInfo?.id || preselectedClass?.id,
+    academicYear: `${currentYear}-${parseInt(currentYear) + 1}`,
   });
 
   const regenerateCode = () => {
@@ -464,6 +507,23 @@ const StudentForm: React.FC<{
         disabled={readOnly}
         placeholder="VD: Nguyễn Văn A"
       />
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Lớp <span className="text-red-500">*</span></label>
+        <select
+          value={formData.classId || ''}
+          onChange={(e) => setFormData({ ...formData, classId: e.target.value ? parseInt(e.target.value) : undefined })}
+          required
+          disabled={readOnly}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+        >
+          <option value="">-- Chọn lớp --</option>
+          {classes.map((cls) => (
+            <option key={cls.id} value={cls.id}>
+              {cls.className} ({cls.academicYear})
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <Input
           label="Ngày sinh"
@@ -550,6 +610,18 @@ const StudentView: React.FC<{
           <label className="text-sm font-medium text-gray-700">Họ và tên</label>
           <p className="mt-1 p-2 bg-gray-50 rounded border">{student.fullName}</p>
         </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-gray-700">Lớp</label>
+        <p className="mt-1 p-2 bg-gray-50 rounded border">
+          {student.classInfo ? (
+            <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded text-sm">
+              {student.classInfo.className} ({student.classInfo.academicYear})
+            </span>
+          ) : (
+            <span className="text-gray-400">Chưa xếp lớp</span>
+          )}
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
