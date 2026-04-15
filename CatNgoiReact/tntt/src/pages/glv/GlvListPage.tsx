@@ -1,0 +1,303 @@
+import React, { useState, useEffect } from 'react';
+import { glvService } from '../../services/glvService';
+import { useToast } from '../../components/ui/Toast';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
+import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
+import { Search, Plus, Edit, Trash2, User } from 'lucide-react';
+import type { GLV, CreateGlvRequest, TeacherPosition } from '../../types';
+
+export const GlvListPage: React.FC = () => {
+  const [glvs, setGlvs] = useState<GLV[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [positionFilter, setPositionFilter] = useState<'ALL' | TeacherPosition>('ALL');
+  const [showModal, setShowModal] = useState(false);
+  const [editingGlv, setEditingGlv] = useState<GLV | null>(null);
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    loadGlvs();
+  }, []);
+
+  const loadGlvs = async () => {
+    setIsLoading(true);
+    try {
+      const response = await glvService.getAllGlvs();
+      if (response.success) {
+        let filteredData = response.data;
+        if (positionFilter !== 'ALL') {
+          filteredData = filteredData.filter(glv => glv.position === positionFilter);
+        }
+        setGlvs(filteredData);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách GLV');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchTerm) {
+      loadGlvs();
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const response = await glvService.searchGlvs(searchTerm);
+      if (response.success) {
+        let filteredData = response.data;
+        if (positionFilter !== 'ALL') {
+          filteredData = filteredData.filter(glv => glv.position === positionFilter);
+        }
+        setGlvs(filteredData);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tìm kiếm');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa GLV này?')) return;
+
+    try {
+      await glvService.deleteGlv(id);
+      showToast('success', 'Xóa GLV thành công');
+      loadGlvs();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi xóa GLV');
+    }
+  };
+
+  const handleSave = async (data: CreateGlvRequest) => {
+    try {
+      if (editingGlv) {
+        await glvService.updateGlv(editingGlv.id, data);
+        showToast('success', 'Cập nhật GLV thành công');
+      } else {
+        await glvService.createGlv(data);
+        showToast('success', 'Thêm GLV thành công');
+      }
+      setShowModal(false);
+      setEditingGlv(null);
+      loadGlvs();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi lưu GLV');
+    }
+  };
+
+  const getPositionLabel = (position: TeacherPosition) => {
+    const labels: Record<TeacherPosition, string> = {
+      MAIN_TEACHER: 'Giáo viên chính',
+      ASSISTANT: 'Trợ giảng',
+      COORDINATOR: 'Điều phối viên',
+    };
+    return labels[position];
+  };
+
+  const getPositionColor = (position: TeacherPosition) => {
+    const colors: Record<TeacherPosition, string> = {
+      MAIN_TEACHER: 'bg-blue-100 text-blue-800',
+      ASSISTANT: 'bg-green-100 text-green-800',
+      COORDINATOR: 'bg-purple-100 text-purple-800',
+    };
+    return colors[position];
+  };
+
+  return (
+    <div className="p-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Danh Sách Giáo Lý Viên</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 mb-4 flex-wrap">
+            <Input
+              placeholder="Tìm kiếm theo tên, số điện thoại..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="flex-1 min-w-[200px]"
+            />
+            <select
+              value={positionFilter}
+              onChange={(e) => setPositionFilter(e.target.value as any)}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Tất cả vị trí</option>
+              <option value="MAIN_TEACHER">Giáo viên chính</option>
+              <option value="ASSISTANT">Trợ giảng</option>
+              <option value="COORDINATOR">Điều phối viên</option>
+            </select>
+            <Button onClick={handleSearch}>
+              <Search className="w-4 h-4 mr-2" />
+              Tìm kiếm
+            </Button>
+            <Button onClick={() => { setEditingGlv(null); setShowModal(true); }}>
+              <Plus className="w-4 h-4 mr-2" />
+              Thêm mới
+            </Button>
+          </div>
+
+          {isLoading ? (
+            <div className="text-center py-8">Đang tải...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3">Tên Thánh</th>
+                    <th className="text-left p-3">Họ tên</th>
+                    <th className="text-left p-3">SĐT</th>
+                    <th className="text-left p-3">Vị trí</th>
+                    <th className="text-left p-3">Lớp phụ trách</th>
+                    <th className="text-left p-3">Môn phụ trách</th>
+                    <th className="text-left p-3">Trưởng nhóm</th>
+                    <th className="text-left p-3">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {glvs.map((glv) => (
+                    <tr key={glv.id} className="border-b hover:bg-gray-50">
+                      <td className="p-3">{glv.christianName}</td>
+                      <td className="p-3 font-medium">{glv.fullName}</td>
+                      <td className="p-3">{glv.phoneNumber}</td>
+                      <td className="p-3">
+                        <span className={`px-2 py-1 rounded-full text-xs ${getPositionColor(glv.position)}`}>
+                          {getPositionLabel(glv.position)}
+                        </span>
+                      </td>
+                      <td className="p-3">{glv.responsibleClass || '-'}</td>
+                      <td className="p-3">{glv.responsibleSubject || '-'}</td>
+                      <td className="p-3">
+                        {glv.isLeader ? (
+                          <span className="text-green-600 font-medium">Có</span>
+                        ) : (
+                          <span className="text-gray-400">Không</span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => handleDelete(glv.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Modal
+        isOpen={showModal}
+        onClose={() => { setShowModal(false); setEditingGlv(null); }}
+        title={editingGlv ? 'Cập nhật GLV' : 'Thêm GLV mới'}
+        size="lg"
+      >
+        <GlvForm
+          glv={editingGlv}
+          onSave={handleSave}
+          onCancel={() => { setShowModal(false); setEditingGlv(null); }}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+const GlvForm: React.FC<{
+  glv?: GLV | null;
+  onSave: (data: CreateGlvRequest) => void;
+  onCancel: () => void;
+}> = ({ glv, onSave, onCancel }) => {
+  const [formData, setFormData] = useState<CreateGlvRequest>(
+    glv || {
+      christianName: '',
+      fullName: '',
+      phoneNumber: '',
+      position: 'MAIN_TEACHER',
+      responsibleClass: '',
+      responsibleSubject: '',
+      isLeader: false,
+    }
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <Input
+        label="Tên Thánh"
+        value={formData.christianName}
+        onChange={(e) => setFormData({ ...formData, christianName: e.target.value })}
+        required
+      />
+      <Input
+        label="Họ tên"
+        value={formData.fullName}
+        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+        required
+      />
+      <Input
+        label="Số điện thoại"
+        value={formData.phoneNumber}
+        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+        required
+      />
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Vị trí</label>
+        <select
+          value={formData.position}
+          onChange={(e) => setFormData({ ...formData, position: e.target.value as TeacherPosition })}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          required
+        >
+          <option value="MAIN_TEACHER">Giáo viên chính</option>
+          <option value="ASSISTANT">Trợ giảng</option>
+          <option value="COORDINATOR">Điều phối viên</option>
+        </select>
+      </div>
+      <Input
+        label="Lớp phụ trách"
+        value={formData.responsibleClass}
+        onChange={(e) => setFormData({ ...formData, responsibleClass: e.target.value })}
+      />
+      <Input
+        label="Môn phụ trách"
+        value={formData.responsibleSubject}
+        onChange={(e) => setFormData({ ...formData, responsibleSubject: e.target.value })}
+      />
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id="isLeader"
+          checked={formData.isLeader}
+          onChange={(e) => setFormData({ ...formData, isLeader: e.target.checked })}
+          className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+        />
+        <label htmlFor="isLeader" className="text-sm text-gray-700">
+          Là trưởng nhóm
+        </label>
+      </div>
+      <div className="flex gap-2 justify-end">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button type="submit">Lưu</Button>
+      </div>
+    </form>
+  );
+};

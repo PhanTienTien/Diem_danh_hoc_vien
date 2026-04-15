@@ -1,0 +1,61 @@
+import api from './api';
+import type {
+  ApiResponse,
+  Class,
+  CreateClassRequest,
+  GLV,
+  PageResponse,
+} from '../types';
+
+export const classService = {
+  getAllClasses: async (params?: {
+    academicYear?: string;
+    gradeLevel?: number;
+    page?: number;
+    size?: number;
+  }): Promise<ApiResponse<PageResponse<Class>>> => {
+    const response = await api.get<ApiResponse<PageResponse<Class>>>('/api/classes', { params });
+    return response.data;
+  },
+
+  getClassById: async (id: number): Promise<ApiResponse<Class>> => {
+    const response = await api.get<ApiResponse<Class>>(`/api/classes/${id}`);
+    return response.data;
+  },
+
+  createClass: async (data: CreateClassRequest): Promise<ApiResponse<Class>> => {
+    const response = await api.post<ApiResponse<Class>>('/api/classes', data);
+    return response.data;
+  },
+
+  updateClass: async (id: number, data: CreateClassRequest): Promise<ApiResponse<Class>> => {
+    const response = await api.put<ApiResponse<Class>>(`/api/classes/${id}`, data);
+    return response.data;
+  },
+
+  deleteClass: async (id: number): Promise<ApiResponse<string>> => {
+    const response = await api.delete<ApiResponse<string>>(`/api/classes/${id}`);
+    return response.data;
+  },
+
+  searchClasses: async (params?: {
+    academicYear?: string;
+    gradeLevel?: number;
+    keyword?: string;
+    page?: number;
+    size?: number;
+  }): Promise<ApiResponse<PageResponse<Class>>> => {
+    const response = await api.get<ApiResponse<PageResponse<Class>>>('/api/classes/search', { params });
+    return response.data;
+  },
+
+  getClassGlvs: async (id: number): Promise<ApiResponse<GLV[]>> => {
+    const response = await api.get<ApiResponse<GLV[]>>(`/api/classes/${id}/glv`);
+    return response.data;
+  },
+
+  getClassLeader: async (id: number): Promise<ApiResponse<GLV>> => {
+    const response = await api.get<ApiResponse<GLV>>(`/api/classes/${id}/leader`);
+    return response.data;
+  },
+};

@@ -1,0 +1,276 @@
+import React, { useState, useEffect } from 'react';
+import { classService } from '../../services/classService';
+import { useToast } from '../../components/ui/Toast';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
+import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
+import { Search, Plus, Edit, Trash2, Users } from 'lucide-react';
+import type { Class, CreateClassRequest } from '../../types';
+
+export const ClassListPage: React.FC = () => {
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
+  const [gradeFilter, setGradeFilter] = useState('');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [showModal, setShowModal] = useState(false);
+  const [editingClass, setEditingClass] = useState<Class | null>(null);
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    loadClasses();
+  }, [page, yearFilter, gradeFilter]);
+
+  const loadClasses = async () => {
+    setIsLoading(true);
+    try {
+      const params: any = { page, size: 10 };
+      if (yearFilter) params.academicYear = yearFilter;
+      if (gradeFilter) params.gradeLevel = parseInt(gradeFilter);
+      
+      const response = await classService.getAllClasses(params);
+      if (response.success) {
+        setClasses(response.data.content);
+        setTotalPages(response.data.totalPages);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách lớp');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchTerm) {
+      loadClasses();
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const params: any = { keyword: searchTerm, page, size: 10 };
+      if (yearFilter) params.academicYear = yearFilter;
+      if (gradeFilter) params.gradeLevel = parseInt(gradeFilter);
+      
+      const response = await classService.searchClasses(params);
+      if (response.success) {
+        setClasses(response.data.content);
+        setTotalPages(response.data.totalPages);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tìm kiếm');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa lớp này?')) return;
+
+    try {
+      await classService.deleteClass(id);
+      showToast('success', 'Xóa lớp thành công');
+      loadClasses();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi xóa lớp');
+    }
+  };
+
+  const handleSave = async (data: CreateClassRequest) => {
+    try {
+      if (editingClass) {
+        await classService.updateClass(editingClass.id, data);
+        showToast('success', 'Cập nhật lớp thành công');
+      } else {
+        await classService.createClass(data);
+        showToast('success', 'Thêm lớp thành công');
+      }
+      setShowModal(false);
+      setEditingClass(null);
+      loadClasses();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi lưu lớp');
+    }
+  };
+
+  return (
+    <div className="p-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Danh Sách Lớp</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 mb-4 flex-wrap">
+            <Input
+              placeholder="Tìm kiếm theo tên lớp..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="flex-1 min-w-[200px]"
+            />
+            <Input
+              placeholder="Năm học (ví dụ: 2023-2024)"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="w-48"
+            />
+            <Input
+              placeholder="Khối (6-12)"
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value)}
+              className="w-24"
+              type="number"
+              min={6}
+              max={12}
+            />
+            <Button onClick={handleSearch}>
+              <Search className="w-4 h-4 mr-2" />
+              Tìm kiếm
+            </Button>
+            <Button onClick={() => { setEditingClass(null); setShowModal(true); }}>
+              <Plus className="w-4 h-4 mr-2" />
+              Thêm mới
+            </Button>
+          </div>
+
+          {isLoading ? (
+            <div className="text-center py-8">Đang tải...</div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-3">Tên lớp</th>
+                      <th className="text-left p-3">Năm học</th>
+                      <th className="text-left p-3">Khối</th>
+                      <th className="text-left p-3">GLV Trưởng</th>
+                      <th className="text-left p-3">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {classes.map((cls) => (
+                      <tr key={cls.id} className="border-b hover:bg-gray-50">
+                        <td className="p-3 font-medium">{cls.className}</td>
+                        <td className="p-3">{cls.academicYear}</td>
+                        <td className="p-3">{cls.gradeLevel}</td>
+                        <td className="p-3">{cls.leaderGlvId || '-'}</td>
+                        <td className="p-3">
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button size="sm" variant="danger" onClick={() => handleDelete(cls.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-sm text-gray-600">
+                  Trang {page + 1} / {totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                  >
+                    Trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    disabled={page >= totalPages - 1}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Modal
+        isOpen={showModal}
+        onClose={() => { setShowModal(false); setEditingClass(null); }}
+        title={editingClass ? 'Cập nhật lớp' : 'Thêm lớp mới'}
+      >
+        <ClassForm
+          classData={editingClass}
+          onSave={handleSave}
+          onCancel={() => { setShowModal(false); setEditingClass(null); }}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+const ClassForm: React.FC<{
+  classData?: Class | null;
+  onSave: (data: CreateClassRequest) => void;
+  onCancel: () => void;
+}> = ({ classData, onSave, onCancel }) => {
+  const [formData, setFormData] = useState<CreateClassRequest>(
+    classData || {
+      className: '',
+      academicYear: '',
+      gradeLevel: 6,
+      leaderGlvId: 0,
+    }
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <Input
+        label="Tên lớp"
+        value={formData.className}
+        onChange={(e) => setFormData({ ...formData, className: e.target.value })}
+        required
+        placeholder="Ví dụ: 6A, 7B"
+      />
+      <Input
+        label="Năm học"
+        value={formData.academicYear}
+        onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
+        required
+        placeholder="Ví dụ: 2023-2024"
+      />
+      <Input
+        label="Khối"
+        type="number"
+        value={formData.gradeLevel}
+        onChange={(e) => setFormData({ ...formData, gradeLevel: parseInt(e.target.value) })}
+        required
+        min={6}
+        max={12}
+      />
+      <Input
+        label="ID GLV Trưởng"
+        type="number"
+        value={formData.leaderGlvId || ''}
+        onChange={(e) => setFormData({ ...formData, leaderGlvId: parseInt(e.target.value) || 0 })}
+        placeholder="Nhập ID GLV trưởng (nếu có)"
+      />
+      <div className="flex gap-2 justify-end">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button type="submit">Lưu</Button>
+      </div>
+    </form>
+  );
+};
