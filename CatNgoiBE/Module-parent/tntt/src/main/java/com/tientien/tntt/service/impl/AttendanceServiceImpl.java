@@ -3,8 +3,10 @@ package com.tientien.tntt.service.impl;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.tntt.dto.AttendanceRecordRequest;
 import com.tientien.tntt.entity.Attendance;
+import com.tientien.tntt.entity.AttendanceConfig;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.entity.Attendance.AttendanceStatus;
+import com.tientien.tntt.repository.AttendanceConfigRepository;
 import com.tientien.tntt.repository.AttendanceRepository;
 import com.tientien.tntt.repository.StudentRepository;
 import com.tientien.tntt.service.AttendanceService;
@@ -20,17 +22,40 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class AttendanceServiceImpl implements AttendanceService {
-    
+
     private final AttendanceRepository attendanceRepository;
     private final StudentRepository studentRepository;
-    
+    private final AttendanceConfigRepository configRepository;
+
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AttendanceServiceImpl.class);
+
+    /**
+     * Tự động xác định trạng thái điểm danh dựa vào giờ check-in và config
+     * @return PRESENT nếu đúng giờ, LATE nếu đi muộn
+     */
+    private AttendanceStatus calculateStatus(LocalDateTime checkInTime) {
+        Optional<AttendanceConfig> configOpt = configRepository.findFirstByIsActiveTrueOrderByCreatedAtDesc();
+
+        if (configOpt.isEmpty()) {
+            // Default: sau 08:15 là muộn
+            LocalTime lateThreshold = LocalTime.of(8, 15);
+            return checkInTime.toLocalTime().isAfter(lateThreshold) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+        }
+
+        AttendanceConfig config = configOpt.get();
+        LocalTime lateThreshold = config.getLateThreshold();
+
+        return checkInTime.toLocalTime().isAfter(lateThreshold) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+    }
     
     @Override
     @Transactional
@@ -40,29 +65,38 @@ public class AttendanceServiceImpl implements AttendanceService {
         try {
             student = studentRepository.findById(studentId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
-            
+
             today = LocalDate.now();
-            
+            LocalDateTime checkInTime = LocalDateTime.now();
+
             if (attendanceRepository.findByStudentIdAndAttendanceDate(studentId, today).isPresent()) {
                 log.warn("Attendance already recorded for student: {} on {}", student.getStudentCode(), today);
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error(ErrorCode.ATTENDANCE_ALREADY_RECORDED.getCode(), "Attendance already recorded for today"));
             }
-            
+
+            // Auto-calculate status if PRESENT or null (not ABSENT or EXCUSED)
+            AttendanceStatus finalStatus = status;
+            if (status == null || status == AttendanceStatus.PRESENT) {
+                finalStatus = calculateStatus(checkInTime);
+            }
+
             Attendance attendance = Attendance.builder()
                     .student(student)
                     .attendanceDate(today)
-                    .status(status)
+                    .status(finalStatus)
+                    .checkInTime(checkInTime)
                     .notes(notes)
                     .updatedBy(recordedBy)
                     .build();
-            
+
             Attendance savedAttendance = attendanceRepository.save(attendance);
-            log.info("Attendance recorded for student: {} on {}", student.getStudentCode(), today);
-            
+            log.info("Attendance recorded for student: {} on {} at {} with status {}",
+                    student.getStudentCode(), today, checkInTime, finalStatus);
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Attendance recorded successfully", savedAttendance));
-                    
+
         } catch (DataIntegrityViolationException e) {
             log.warn("Attendance already recorded for student: {} on {} (race condition)", student.getStudentCode(), today);
             return ResponseEntity.badRequest()
@@ -84,6 +118,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         final Student student = studentRepository.findByQrCode(qrCode)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QR_CODE_INVALID));
         final LocalDate today = LocalDate.now();
+        final LocalDateTime checkInTime = LocalDateTime.now();
         try {
             return attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today)
                     .map(existing -> {
@@ -92,20 +127,25 @@ public class AttendanceServiceImpl implements AttendanceService {
                                 .body(ApiResponse.success("Attendance already recorded", existing));
                     })
                     .orElseGet(() -> {
+                        // Auto-calculate status based on check-in time
+                        AttendanceStatus status = calculateStatus(checkInTime);
+
                         Attendance attendance = Attendance.builder()
                                 .student(student)
                                 .attendanceDate(today)
-                                .status(AttendanceStatus.PRESENT)
+                                .status(status)
+                                .checkInTime(checkInTime)
                                 .updatedBy(recordedBy)
                                 .build();
-                        
+
                         Attendance savedAttendance = attendanceRepository.save(attendance);
-                        log.info("QR Attendance recorded for student: {} on {}", student.getStudentCode(), today);
-                        
+                        log.info("QR Attendance recorded for student: {} on {} at {} with status {}",
+                                student.getStudentCode(), today, checkInTime, status);
+
                         return ResponseEntity.ok()
                                 .body(ApiResponse.success("QR Attendance recorded successfully", savedAttendance));
                     });
-                    
+
         } catch (DataIntegrityViolationException e) {
             log.warn("Attendance already recorded for student: {} on {} (race condition)", student.getStudentCode(), today);
             return ResponseEntity.ok()
