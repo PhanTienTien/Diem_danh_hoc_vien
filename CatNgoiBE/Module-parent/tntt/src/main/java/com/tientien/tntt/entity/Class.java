@@ -1,5 +1,6 @@
 package com.tientien.tntt.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tientien.core.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -15,6 +16,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Class extends BaseEntity {
     
     @Column(name = "class_name", nullable = false)

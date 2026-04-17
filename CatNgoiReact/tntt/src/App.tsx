@@ -8,6 +8,7 @@ import { StudentListPage } from './pages/students';
 import { ClassListPage } from './pages/classes';
 import { GlvListPage } from './pages/glv';
 import { AttendancePage } from './pages/attendance';
+import { UserListPage } from './pages/users';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -34,6 +35,7 @@ function App() {
                             <Route path="/classes" element={<ClassListPage />} />
                             <Route path="/glv" element={<GlvListPage />} />
                             <Route path="/attendance" element={<AttendancePage />} />
+                            <Route path="/users" element={<UserListPage />} />
                         </Route>
 
                         {/* ===== Default Route ===== */}

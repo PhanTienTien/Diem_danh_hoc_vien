@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
     updated_by VARCHAR(50) NULL,
     is_deleted BOOLEAN DEFAULT FALSE,
     version BIGINT DEFAULT 0,
-    
+
     FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
     FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
     INDEX idx_enrollments_student (student_id),
@@ -158,6 +158,30 @@ CREATE TABLE IF NOT EXISTS enrollments (
     INDEX idx_enrollments_student_year (student_id, academic_year),
     INDEX idx_enrollments_created_at (created_at),
     UNIQUE KEY uk_enrollments_student_year (student_id, academic_year)
+);
+
+-- Class Attendance Summary table (from tntt module)
+CREATE TABLE IF NOT EXISTS class_attendance_summary (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    class_id BIGINT NOT NULL,
+    attendance_date DATE NOT NULL,
+    total_students INT NOT NULL,
+    present_count INT NOT NULL,
+    late_count INT NOT NULL,
+    absent_count INT NOT NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by VARCHAR(50) NULL,
+    updated_by VARCHAR(50) NULL,
+    is_deleted BOOLEAN DEFAULT FALSE,
+    version BIGINT DEFAULT 0,
+
+    FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+    INDEX idx_class_summary_class_date (class_id, attendance_date),
+    INDEX idx_class_summary_date (attendance_date),
+    INDEX idx_class_summary_created_at (created_at),
+    UNIQUE KEY uk_class_summary_class_date (class_id, attendance_date)
 );
 
 -- Insert sample data

@@ -1,5 +1,6 @@
 package com.tientien.tntt.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tientien.core.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -13,12 +14,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "attendance", 
+@Table(name = "attendance",
        uniqueConstraints = @UniqueConstraint(columnNames = {"student_id", "attendance_date"}))
 @Data
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Attendance extends BaseEntity {
     
     @ManyToOne(fetch = FetchType.LAZY)

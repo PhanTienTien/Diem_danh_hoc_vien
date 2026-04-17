@@ -122,12 +122,12 @@ export const ClassListPage: React.FC = () => {
               className="w-48"
             />
             <Input
-              placeholder="Khối (6-12)"
+              placeholder="Khối (1-12)"
               value={gradeFilter}
               onChange={(e) => setGradeFilter(e.target.value)}
               className="w-24"
               type="number"
-              min={6}
+              min={1}
               max={12}
             />
             <Button onClick={handleSearch}>
@@ -261,7 +261,7 @@ const ClassForm: React.FC<{
     classData || {
       className: '',
       academicYear: '',
-      gradeLevel: 6,
+      gradeLevel: 1,
       leaderGlvId: 0,
     }
   );
@@ -295,7 +295,7 @@ const ClassForm: React.FC<{
         value={formData.gradeLevel}
         onChange={(e) => setFormData({ ...formData, gradeLevel: parseInt(e.target.value) })}
         required
-        min={6}
+        min={1}
         max={12}
         disabled={readOnly}
       />

@@ -1,0 +1,279 @@
+import React, { useState, useEffect } from 'react';
+import { userService } from '../../services/userService';
+import { useToast } from '../../components/ui/Toast';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
+import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Search, Edit, Trash2, User as UserIcon } from 'lucide-react';
+import type { User, UpdateUserRequest, UserRole, UserStatus } from '../../types';
+
+export const UserListPage: React.FC = () => {
+  const [users, setUsers] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | UserStatus>('ALL');
+  const [showModal, setShowModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const { showToast } = useToast();
+  const { isAdmin } = usePermissions();
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const loadUsers = async () => {
+    setIsLoading(true);
+    try {
+      const response = await userService.getAllUsers();
+      if (response.success) {
+        let filteredData = response.data.content;
+        if (roleFilter !== 'ALL') {
+          filteredData = filteredData.filter(user => user.role === roleFilter);
+        }
+        if (statusFilter !== 'ALL') {
+          filteredData = filteredData.filter(user => user.status === statusFilter);
+        }
+        setUsers(filteredData);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách user');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa user này?')) return;
+
+    try {
+      await userService.deleteUser(id);
+      showToast('success', 'Xóa user thành công');
+      loadUsers();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi xóa user');
+    }
+  };
+
+  const handleSave = async (data: UpdateUserRequest) => {
+    try {
+      if (editingUser) {
+        await userService.updateUser(editingUser.id, data);
+        showToast('success', 'Cập nhật user thành công');
+      }
+      setShowModal(false);
+      setEditingUser(null);
+      loadUsers();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi lưu user');
+    }
+  };
+
+  const getRoleLabel = (role: UserRole) => {
+    const labels: Record<UserRole, string> = {
+      ADMIN: 'Admin',
+      USER: 'User',
+      GLV: 'GLV',
+    };
+    return labels[role];
+  };
+
+  const getRoleColor = (role: UserRole) => {
+    const colors: Record<UserRole, string> = {
+      ADMIN: 'bg-red-100 text-red-800',
+      USER: 'bg-blue-100 text-blue-800',
+      GLV: 'bg-green-100 text-green-800',
+    };
+    return colors[role];
+  };
+
+  const getStatusLabel = (status: UserStatus) => {
+    const labels: Record<UserStatus, string> = {
+      ACTIVE: 'Hoạt động',
+      DISABLED: 'Vô hiệu hóa',
+      LOCKED: 'Khóa',
+    };
+    return labels[status];
+  };
+
+  const getStatusColor = (status: UserStatus) => {
+    const colors: Record<UserStatus, string> = {
+      ACTIVE: 'bg-green-100 text-green-800',
+      DISABLED: 'bg-gray-100 text-gray-800',
+      LOCKED: 'bg-red-100 text-red-800',
+    };
+    return colors[status];
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardContent className="p-6">
+            <p className="text-center text-gray-500">Bạn không có quyền truy cập trang này</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Quản Lý User</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 mb-4 flex-wrap">
+            <Input
+              placeholder="Tìm kiếm theo tên, email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="flex-1 min-w-[200px]"
+            />
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as any)}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Tất cả vai trò</option>
+              <option value="ADMIN">Admin</option>
+              <option value="USER">User</option>
+              <option value="GLV">GLV</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="DISABLED">Vô hiệu hóa</option>
+              <option value="LOCKED">Khóa</option>
+            </select>
+            <Button onClick={loadUsers}>
+              <Search className="w-4 h-4 mr-2" />
+              Tìm kiếm
+            </Button>
+          </div>
+
+          {isLoading ? (
+            <div className="text-center py-8">Đang tải...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3">Username</th>
+                    <th className="text-left p-3">Email</th>
+                    <th className="text-left p-3">Vai trò</th>
+                    <th className="text-left p-3">Trạng thái</th>
+                    <th className="text-left p-3">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((user) => (
+                    <tr key={user.id} className="border-b hover:bg-gray-50">
+                      <td className="p-3 font-medium">{user.username}</td>
+                      <td className="p-3">{user.email}</td>
+                      <td className="p-3">
+                        <span className={`px-2 py-1 rounded-full text-xs ${getRoleColor(user.role)}`}>
+                          {getRoleLabel(user.role)}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(user.status)}`}>
+                          {getStatusLabel(user.status)}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="outline" onClick={() => { setEditingUser(user); setShowModal(true); }}>
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => handleDelete(user.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Modal
+        isOpen={showModal}
+        onClose={() => { setShowModal(false); setEditingUser(null); }}
+        title={editingUser ? 'Cập nhật User' : 'Thêm User'}
+        size="lg"
+      >
+        <UserForm
+          user={editingUser}
+          onSave={handleSave}
+          onCancel={() => { setShowModal(false); setEditingUser(null); }}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+const UserForm: React.FC<{
+  user?: User | null;
+  onSave: (data: UpdateUserRequest) => void;
+  onCancel: () => void;
+}> = ({ user, onSave, onCancel }) => {
+  const [formData, setFormData] = useState<UpdateUserRequest>(
+    user || {
+      role: undefined,
+      status: undefined,
+    }
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Vai trò</label>
+        <select
+          value={formData.role || ''}
+          onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">-- Giữ nguyên --</option>
+          <option value="ADMIN">Admin</option>
+          <option value="USER">User</option>
+          <option value="GLV">GLV</option>
+        </select>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+        <select
+          value={formData.status || ''}
+          onChange={(e) => setFormData({ ...formData, status: e.target.value as UserStatus })}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">-- Giữ nguyên --</option>
+          <option value="ACTIVE">Hoạt động</option>
+          <option value="DISABLED">Vô hiệu hóa</option>
+          <option value="LOCKED">Khóa</option>
+        </select>
+      </div>
+      <div className="flex gap-2 justify-end">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button type="submit">Lưu</Button>
+      </div>
+    </form>
+  );
+};

@@ -55,4 +55,24 @@ export const attendanceService = {
     const response = await api.get<ApiResponse<number>>(`/api/attendance/stats/${studentId}`, { params });
     return response.data;
   },
+
+  getStudentsInClassForAttendance: async (classId: number, academicYear: string): Promise<ApiResponse<any[]>> => {
+    const response = await api.get<ApiResponse<any[]>>(`/api/attendance/class/${classId}/students`, {
+      params: { academicYear }
+    });
+    return response.data;
+  },
+
+  saveClassAttendanceSummary: async (data: {
+    classId: number;
+    attendanceDate: string;
+    totalStudents: number;
+    presentCount: number;
+    lateCount: number;
+    absentCount: number;
+    notes?: string;
+  }): Promise<ApiResponse<void>> => {
+    const response = await api.post<ApiResponse<void>>('/api/attendance/summary', data);
+    return response.data;
+  },
 };

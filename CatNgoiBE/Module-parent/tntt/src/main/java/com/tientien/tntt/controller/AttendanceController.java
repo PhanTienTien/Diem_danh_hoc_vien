@@ -2,6 +2,7 @@ package com.tientien.tntt.controller;
 
 import com.tientien.common.response.ApiResponse;
 import com.tientien.tntt.dto.AttendanceRecordRequest;
+import com.tientien.tntt.dto.ClassAttendanceSummaryRequest;
 import com.tientien.tntt.dto.QrAttendanceRequest;
 import com.tientien.tntt.entity.Attendance;
 import com.tientien.tntt.entity.Attendance.AttendanceStatus;
@@ -44,7 +45,7 @@ public class AttendanceController {
     @PostMapping("/qr")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQr(@RequestBody QrAttendanceRequest request) {
-        return attendanceService.recordAttendanceByQrCode(request.getQrCode(), getCurrentUsername());
+        return attendanceService.recordAttendanceByQrCode(request.getQrCode(), request.getClassId(), getCurrentUsername());
     }
     
     @GetMapping("/student/{studentId}")
@@ -83,10 +84,25 @@ public class AttendanceController {
             @PathVariable Long studentId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        
+
         return attendanceService.getAttendanceStats(studentId, startDate, endDate);
     }
-    
+
+    @GetMapping("/class/{classId}/students")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    public ResponseEntity<ApiResponse<List<com.tientien.tntt.entity.Student>>> getStudentsInClassForAttendance(
+            @PathVariable Long classId,
+            @RequestParam String academicYear) {
+
+        return attendanceService.getStudentsInClassForAttendance(classId, academicYear);
+    }
+
+    @PostMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    public ResponseEntity<ApiResponse<Void>> saveClassAttendanceSummary(@Valid @RequestBody ClassAttendanceSummaryRequest request) {
+        return attendanceService.saveClassAttendanceSummary(request, getCurrentUsername());
+    }
+
     private String getCurrentUsername() {
         org.springframework.security.core.Authentication authentication = 
             org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { 
-  LayoutDashboard, 
-  Users, 
-  GraduationCap, 
-  UserCheck, 
-  Calendar, 
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  UserCheck,
+  Calendar,
   LogOut,
   Menu,
   X,
-  Eye
+  Eye,
+  Shield
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -28,9 +29,10 @@ export const Layout: React.FC = () => {
   const isAdmin = user?.role === 'ADMIN';
   const isUser = user?.role === 'USER';
 
-  // Menu items: Admin sees all, User sees all except Dashboard (read-only access)
+  // Menu items: Admin sees all, User sees all except Dashboard and Users (read-only access)
   const menuItems = [
     ...(isAdmin ? [{ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
+    ...(isAdmin ? [{ path: '/users', label: 'Quản lý User', icon: Shield }] : []),
     { path: '/students', label: 'Học sinh', icon: Users },
     { path: '/classes', label: 'Lớp', icon: GraduationCap },
     { path: '/glv', label: 'Giáo Lý Viên', icon: UserCheck },

@@ -1,5 +1,6 @@
 package com.tientien.tntt.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tientien.common.enums.StudentStatus;
 import com.tientien.core.base.BaseEntity;
 import jakarta.persistence.*;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Student extends BaseEntity {
     
     @Column(name = "student_code", unique = true, nullable = false)

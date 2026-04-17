@@ -28,4 +28,8 @@ public interface EnrollmentRepository extends BaseRepository<Enrollment> {
     
     @Query("SELECT COUNT(e) FROM Enrollment e WHERE e.classEntity.id = :classId AND e.academicYear = :academicYear")
     long countStudentsInClass(@Param("classId") Long classId, @Param("academicYear") String academicYear);
+
+    @Query("SELECT e.student FROM Enrollment e WHERE e.classEntity.id = :classId AND e.academicYear = :academicYear")
+    List<com.tientien.tntt.entity.Student> findStudentsByClassAndAcademicYear(@Param("classId") Long classId,
+                                                                              @Param("academicYear") String academicYear);
 }

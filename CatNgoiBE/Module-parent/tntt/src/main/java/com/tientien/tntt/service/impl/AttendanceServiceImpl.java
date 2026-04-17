@@ -2,12 +2,18 @@ package com.tientien.tntt.service.impl;
 
 import com.tientien.common.response.ApiResponse;
 import com.tientien.tntt.dto.AttendanceRecordRequest;
+import com.tientien.tntt.dto.ClassAttendanceSummaryRequest;
 import com.tientien.tntt.entity.Attendance;
 import com.tientien.tntt.entity.AttendanceConfig;
+import com.tientien.tntt.entity.ClassAttendanceSummary;
+import com.tientien.tntt.entity.Enrollment;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.entity.Attendance.AttendanceStatus;
 import com.tientien.tntt.repository.AttendanceConfigRepository;
 import com.tientien.tntt.repository.AttendanceRepository;
+import com.tientien.tntt.repository.ClassAttendanceSummaryRepository;
+import com.tientien.tntt.repository.ClassRepository;
+import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.StudentRepository;
 import com.tientien.tntt.service.AttendanceService;
 import com.tientien.common.exception.BusinessException;
@@ -34,6 +40,9 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final AttendanceRepository attendanceRepository;
     private final StudentRepository studentRepository;
     private final AttendanceConfigRepository configRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final ClassRepository classRepository;
+    private final ClassAttendanceSummaryRepository summaryRepository;
 
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AttendanceServiceImpl.class);
@@ -69,38 +78,41 @@ public class AttendanceServiceImpl implements AttendanceService {
             today = LocalDate.now();
             LocalDateTime checkInTime = LocalDateTime.now();
 
-            if (attendanceRepository.findByStudentIdAndAttendanceDate(studentId, today).isPresent()) {
-                log.warn("Attendance already recorded for student: {} on {}", student.getStudentCode(), today);
-                return ResponseEntity.badRequest()
-                        .body(ApiResponse.error(ErrorCode.ATTENDANCE_ALREADY_RECORDED.getCode(), "Attendance already recorded for today"));
-            }
+            Optional<Attendance> existingAttendance = attendanceRepository.findByStudentIdAndAttendanceDate(studentId, today);
+            Attendance attendance;
 
-            // Auto-calculate status if PRESENT or null (not ABSENT or EXCUSED)
-            AttendanceStatus finalStatus = status;
-            if (status == null || status == AttendanceStatus.PRESENT) {
-                finalStatus = calculateStatus(checkInTime);
-            }
+            if (existingAttendance.isPresent()) {
+                // Update existing attendance
+                attendance = existingAttendance.get();
+                attendance.setStatus(status);
+                attendance.setNotes(notes);
+                attendance.setUpdatedBy(recordedBy);
+                log.info("Updating attendance for student: {} on {}", student.getStudentCode(), today);
+            } else {
+                // Create new attendance
+                // Auto-calculate status if PRESENT or null (not ABSENT or EXCUSED)
+                AttendanceStatus finalStatus = status;
+                if (status == null || status == AttendanceStatus.PRESENT) {
+                    finalStatus = calculateStatus(checkInTime);
+                }
 
-            Attendance attendance = Attendance.builder()
-                    .student(student)
-                    .attendanceDate(today)
-                    .status(finalStatus)
-                    .checkInTime(checkInTime)
-                    .notes(notes)
-                    .updatedBy(recordedBy)
-                    .build();
+                attendance = Attendance.builder()
+                        .student(student)
+                        .attendanceDate(today)
+                        .status(finalStatus)
+                        .checkInTime(checkInTime)
+                        .notes(notes)
+                        .updatedBy(recordedBy)
+                        .build();
+                log.info("Creating new attendance for student: {} on {} at {} with status {}",
+                        student.getStudentCode(), today, checkInTime, finalStatus);
+            }
 
             Attendance savedAttendance = attendanceRepository.save(attendance);
-            log.info("Attendance recorded for student: {} on {} at {} with status {}",
-                    student.getStudentCode(), today, checkInTime, finalStatus);
 
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Attendance recorded successfully", savedAttendance));
 
-        } catch (DataIntegrityViolationException e) {
-            log.warn("Attendance already recorded for student: {} on {} (race condition)", student.getStudentCode(), today);
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(ErrorCode.ATTENDANCE_ALREADY_RECORDED.getCode(), "Attendance already recorded for today"));
         } catch (BusinessException e) {
             log.error("Business error while recording attendance: {}", e.getMessage());
             return ResponseEntity.badRequest()
@@ -114,9 +126,24 @@ public class AttendanceServiceImpl implements AttendanceService {
     
     @Override
     @Transactional
-    public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, String recordedBy) {
+    public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, Long classId, String recordedBy) {
         final Student student = studentRepository.findByQrCode(qrCode)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QR_CODE_INVALID));
+
+        // Validate student belongs to the selected class
+        if (classId != null) {
+            List<Enrollment> enrollments = enrollmentRepository.findByStudentId(student.getId());
+            boolean isInClass = enrollments.stream()
+                    .anyMatch(e -> e.getClassEntity().getId().equals(classId));
+
+            if (!isInClass) {
+                log.warn("Student {} is not enrolled in class {}", student.getStudentCode(), classId);
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error(ErrorCode.STUDENT_NOT_IN_CLASS.getCode(),
+                                "Student is not enrolled in this class"));
+            }
+        }
+
         final LocalDate today = LocalDate.now();
         final LocalDateTime checkInTime = LocalDateTime.now();
         try {
@@ -219,12 +246,12 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional
     public ResponseEntity<ApiResponse<List<Attendance>>> getAttendanceByDate(LocalDate date) {
         try {
-            List<Attendance> attendanceList = attendanceRepository.findByAttendanceDateBetween(date, date);
+            List<Attendance> attendanceList = attendanceRepository.findByAttendanceDate(date);
             log.info("Fetched {} attendance records for date: {}", attendanceList.size(), date);
-            
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Attendance records retrieved successfully", attendanceList));
-                    
+
         } catch (Exception e) {
             log.error("Error while fetching attendance by date: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
@@ -238,14 +265,83 @@ public class AttendanceServiceImpl implements AttendanceService {
         try {
             long count = attendanceRepository.countAttendanceByStatus(studentId, AttendanceStatus.PRESENT, startDate, endDate);
             log.info("Attendance count for student {}: {}", studentId, count);
-            
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Attendance count retrieved successfully", count));
-                    
+
         } catch (Exception e) {
             log.error("Error while counting attendance: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to count attendance"));
+        }
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<List<Student>>> getStudentsInClassForAttendance(Long classId, String academicYear) {
+        try {
+            List<Student> students = enrollmentRepository.findStudentsByClassAndAcademicYear(classId, academicYear);
+            log.info("Found {} students in class {} for academic year {}", students.size(), classId, academicYear);
+
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Students retrieved successfully", students));
+
+        } catch (Exception e) {
+            log.error("Error while fetching students in class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch students in class"));
+        }
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<Void>> saveClassAttendanceSummary(ClassAttendanceSummaryRequest request, String recordedBy) {
+        try {
+            com.tientien.tntt.entity.Class classEntity = classRepository.findById(request.getClassId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND, "Class not found"));
+
+            // Check if summary already exists for this class and date
+            Optional<ClassAttendanceSummary> existingSummary = summaryRepository.findByClassEntityIdAndAttendanceDate(request.getClassId(), request.getAttendanceDate());
+
+            ClassAttendanceSummary summary;
+            if (existingSummary.isPresent()) {
+                // Update existing record
+                summary = existingSummary.get();
+                summary.setTotalStudents(request.getTotalStudents());
+                summary.setPresentCount(request.getPresentCount());
+                summary.setLateCount(request.getLateCount());
+                summary.setAbsentCount(request.getAbsentCount());
+                summary.setNotes(request.getNotes());
+                summary.setUpdatedBy(recordedBy);
+                log.info("Updating existing class attendance summary for class {} on date {}", classEntity.getClassName(), request.getAttendanceDate());
+            } else {
+                // Create new record
+                summary = ClassAttendanceSummary.builder()
+                        .classEntity(classEntity)
+                        .attendanceDate(request.getAttendanceDate())
+                        .totalStudents(request.getTotalStudents())
+                        .presentCount(request.getPresentCount())
+                        .lateCount(request.getLateCount())
+                        .absentCount(request.getAbsentCount())
+                        .notes(request.getNotes())
+                        .createdBy(recordedBy)
+                        .build();
+                log.info("Creating new class attendance summary for class {} on date {}", classEntity.getClassName(), request.getAttendanceDate());
+            }
+
+            summaryRepository.save(summary);
+
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Class attendance summary saved successfully", null));
+
+        } catch (BusinessException e) {
+            log.error("Business error while saving class attendance summary: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while saving class attendance summary: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to save class attendance summary"));
         }
     }
 }

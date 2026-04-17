@@ -47,6 +47,7 @@ public enum ErrorCode {
     STUDENT_INACTIVE(5007, "Student is inactive"),
     STUDENT_GRADUATED(5008, "Student has graduated"),
     INVALID_STUDENT_STATUS(5009, "Invalid student status"),
+    STUDENT_NOT_IN_CLASS(5010, "Student is not enrolled in this class"),
     
     CLASS_NOT_FOUND(5101, "Class not found"),
     CLASS_ALREADY_EXISTS(5102, "Class already exists"),

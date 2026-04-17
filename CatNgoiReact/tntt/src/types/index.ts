@@ -35,7 +35,7 @@ export interface CreateUserRequest {
   username: string;
   email: string;
   password: string;
-  role: 'USER' | 'ADMIN';
+  role: 'USER' | 'ADMIN' | 'GLV';
 }
 
 export interface AuthResponse {
@@ -47,7 +47,7 @@ export interface AuthResponse {
 }
 
 // User Types
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = 'USER' | 'ADMIN' | 'GLV';
 export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED';
 
 export interface User {
@@ -56,6 +56,11 @@ export interface User {
   email: string;
   role: UserRole;
   status: UserStatus;
+}
+
+export interface UpdateUserRequest {
+  role?: UserRole;
+  status?: UserStatus;
 }
 
 // Student Types
@@ -126,7 +131,8 @@ export interface CreateClassRequest {
 }
 
 // GLV Types
-export type TeacherPosition = 'MAIN_TEACHER' | 'ASSISTANT' | 'COORDINATOR';
+export type TeacherPosition = 'TRUONG_GLV' | 'GLV' | 'HUYNH_TRUONG' | 'TRUONG_XU_DOAN';
+export type TruongNghanh = 'CHIEN' | 'AU' | 'THIEU' | 'NGHIA';
 
 export interface GLV {
   id: number;
@@ -136,7 +142,7 @@ export interface GLV {
   position: TeacherPosition;
   responsibleClass: string;
   responsibleSubject: string;
-  isLeader: boolean;
+  truongNghanh?: TruongNghanh;
 }
 
 export interface CreateGlvRequest {
@@ -146,7 +152,7 @@ export interface CreateGlvRequest {
   position: TeacherPosition;
   responsibleClass: string;
   responsibleSubject: string;
-  isLeader: boolean;
+  truongNghanh?: TruongNghanh;
 }
 
 // Attendance Types
@@ -157,6 +163,7 @@ export interface Attendance {
   student: {
     id: number;
     studentCode: string;
+    qrCode: string;
     christianName?: string;
     fullName: string;
     firstName?: string;
@@ -176,6 +183,7 @@ export interface CreateAttendanceRequest {
 
 export interface QrAttendanceRequest {
   qrCode: string;
+  classId?: number;
 }
 
 // Pagination Types

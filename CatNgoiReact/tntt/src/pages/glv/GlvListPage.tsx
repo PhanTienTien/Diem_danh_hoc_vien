@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { glvService } from '../../services/glvService';
+import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -7,10 +8,11 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Ca
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Search, Plus, Edit, Trash2, User, Eye } from 'lucide-react';
-import type { GLV, CreateGlvRequest, TeacherPosition } from '../../types';
+import type { GLV, CreateGlvRequest, TeacherPosition, TruongNghanh, Class } from '../../types';
 
 export const GlvListPage: React.FC = () => {
   const [glvs, setGlvs] = useState<GLV[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [positionFilter, setPositionFilter] = useState<'ALL' | TeacherPosition>('ALL');
@@ -22,6 +24,7 @@ export const GlvListPage: React.FC = () => {
 
   useEffect(() => {
     loadGlvs();
+    loadClasses();
   }, []);
 
   const loadGlvs = async () => {
@@ -39,6 +42,17 @@ export const GlvListPage: React.FC = () => {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách GLV');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadClasses = async () => {
+    try {
+      const response = await classService.getAllClasses();
+      if (response.success) {
+        setClasses(response.data.content);
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách lớp');
     }
   };
 
@@ -96,20 +110,37 @@ export const GlvListPage: React.FC = () => {
 
   const getPositionLabel = (position: TeacherPosition) => {
     const labels: Record<TeacherPosition, string> = {
-      MAIN_TEACHER: 'Giáo viên chính',
-      ASSISTANT: 'Trợ giảng',
-      COORDINATOR: 'Điều phối viên',
+      TRUONG_GLV: 'Trưởng GLV',
+      GLV: 'GLV',
+      HUYNH_TRUONG: 'Huynh trưởng',
+      TRUONG_XU_DOAN: 'Trưởng Xứ đoàn',
     };
     return labels[position];
   };
 
   const getPositionColor = (position: TeacherPosition) => {
     const colors: Record<TeacherPosition, string> = {
-      MAIN_TEACHER: 'bg-blue-100 text-blue-800',
-      ASSISTANT: 'bg-green-100 text-green-800',
-      COORDINATOR: 'bg-purple-100 text-purple-800',
+      TRUONG_GLV: 'bg-red-100 text-red-800',
+      GLV: 'bg-blue-100 text-blue-800',
+      HUYNH_TRUONG: 'bg-purple-100 text-purple-800',
+      TRUONG_XU_DOAN: 'bg-orange-100 text-orange-800',
     };
     return colors[position];
+  };
+
+  const getClassName = (className: string) => {
+    const cls = classes.find(c => c.className === className);
+    return cls ? `${cls.className} (${cls.academicYear})` : className || '-';
+  };
+
+  const getTruongNghanhLabel = (truongNghanh?: TruongNghanh) => {
+    const labels: Record<TruongNghanh, string> = {
+      CHIEN: 'Trưởng nghành Chiên',
+      AU: 'Trưởng nghành Ấu',
+      THIEU: 'Trưởng nghành Thiếu',
+      NGHIA: 'Trưởng nghành Nghĩa',
+    };
+    return truongNghanh ? labels[truongNghanh] : '-';
   };
 
   return (
@@ -132,9 +163,10 @@ export const GlvListPage: React.FC = () => {
               className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="ALL">Tất cả vị trí</option>
-              <option value="MAIN_TEACHER">Giáo viên chính</option>
-              <option value="ASSISTANT">Trợ giảng</option>
-              <option value="COORDINATOR">Điều phối viên</option>
+              <option value="TRUONG_GLV">Trưởng GLV</option>
+              <option value="GLV">GLV</option>
+              <option value="HUYNH_TRUONG">Huynh trưởng</option>
+              <option value="TRUONG_XU_DOAN">Trưởng Xứ đoàn</option>
             </select>
             <Button onClick={handleSearch}>
               <Search className="w-4 h-4 mr-2" />
@@ -176,14 +208,10 @@ export const GlvListPage: React.FC = () => {
                           {getPositionLabel(glv.position)}
                         </span>
                       </td>
-                      <td className="p-3">{glv.responsibleClass || '-'}</td>
+                      <td className="p-3">{getClassName(glv.responsibleClass)}</td>
                       <td className="p-3">{glv.responsibleSubject || '-'}</td>
                       <td className="p-3">
-                        {glv.isLeader ? (
-                          <span className="text-green-600 font-medium">Có</span>
-                        ) : (
-                          <span className="text-gray-400">Không</span>
-                        )}
+                        <span className="text-blue-700 font-medium">{getTruongNghanhLabel(glv.truongNghanh)}</span>
                       </td>
                       <td className="p-3">
                         <div className="flex gap-2">
@@ -219,10 +247,11 @@ export const GlvListPage: React.FC = () => {
         size="lg"
       >
         {viewingGlv ? (
-          <GlvView glv={viewingGlv} onClose={() => { setShowModal(false); setViewingGlv(null); }} />
+          <GlvView glv={viewingGlv} classes={classes} onClose={() => { setShowModal(false); setViewingGlv(null); }} />
         ) : (
           <GlvForm
             glv={editingGlv}
+            classes={classes}
             onSave={handleSave}
             onCancel={() => { setShowModal(false); setEditingGlv(null); }}
             readOnly={!canEdit && !!editingGlv}
@@ -235,19 +264,20 @@ export const GlvListPage: React.FC = () => {
 
 const GlvForm: React.FC<{
   glv?: GLV | null;
+  classes: Class[];
   onSave: (data: CreateGlvRequest) => void;
   onCancel: () => void;
   readOnly?: boolean;
-}> = ({ glv, onSave, onCancel, readOnly }) => {
+}> = ({ glv, classes, onSave, onCancel, readOnly }) => {
   const [formData, setFormData] = useState<CreateGlvRequest>(
     glv || {
       christianName: '',
       fullName: '',
       phoneNumber: '',
-      position: 'MAIN_TEACHER',
+      position: 'GLV',
       responsibleClass: '',
       responsibleSubject: '',
-      isLeader: false,
+      truongNghanh: undefined,
     }
   );
 
@@ -288,35 +318,48 @@ const GlvForm: React.FC<{
           required
           disabled={readOnly}
         >
-          <option value="MAIN_TEACHER">Giáo viên chính</option>
-          <option value="ASSISTANT">Trợ giảng</option>
-          <option value="COORDINATOR">Điều phối viên</option>
+          <option value="TRUONG_GLV">Trưởng GLV</option>
+          <option value="GLV">GLV</option>
+          <option value="HUYNH_TRUONG">Huynh trưởng</option>
+          <option value="TRUONG_XU_DOAN">Trưởng Xứ đoàn</option>
         </select>
       </div>
-      <Input
-        label="Lớp phụ trách"
-        value={formData.responsibleClass}
-        onChange={(e) => setFormData({ ...formData, responsibleClass: e.target.value })}
-        disabled={readOnly}
-      />
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Lớp phụ trách</label>
+        <select
+          value={formData.responsibleClass}
+          onChange={(e) => setFormData({ ...formData, responsibleClass: e.target.value })}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={readOnly}
+        >
+          <option value="">-- Không phụ trách lớp --</option>
+          {classes.map((cls) => (
+            <option key={cls.id} value={cls.className}>
+              {cls.className} ({cls.academicYear})
+            </option>
+          ))}
+        </select>
+      </div>
       <Input
         label="Môn phụ trách"
         value={formData.responsibleSubject}
         onChange={(e) => setFormData({ ...formData, responsibleSubject: e.target.value })}
         disabled={readOnly}
       />
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          id="isLeader"
-          checked={formData.isLeader}
-          onChange={(e) => setFormData({ ...formData, isLeader: e.target.checked })}
-          className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Trưởng nghành</label>
+        <select
+          value={formData.truongNghanh || ''}
+          onChange={(e) => setFormData({ ...formData, truongNghanh: e.target.value as TruongNghanh })}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           disabled={readOnly}
-        />
-        <label htmlFor="isLeader" className="text-sm text-gray-700">
-          Là trưởng nhóm
-        </label>
+        >
+          <option value="">-- Không phải trưởng nghành --</option>
+          <option value="CHIEN">Trưởng nghành Chiên</option>
+          <option value="AU">Trưởng nghành Ấu</option>
+          <option value="THIEU">Trưởng nghành Thiếu</option>
+          <option value="NGHIA">Trưởng nghành Nghĩa</option>
+        </select>
       </div>
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -330,15 +373,31 @@ const GlvForm: React.FC<{
 
 const GlvView: React.FC<{
   glv: GLV;
+  classes: Class[];
   onClose: () => void;
-}> = ({ glv, onClose }) => {
+}> = ({ glv, classes, onClose }) => {
+  const getClassName = (className: string) => {
+    const cls = classes.find(c => c.className === className);
+    return cls ? `${cls.className} (${cls.academicYear})` : className || '-';
+  };
   const getPositionLabel = (position: TeacherPosition) => {
     const labels: Record<TeacherPosition, string> = {
-      MAIN_TEACHER: 'Giáo viên chính',
-      ASSISTANT: 'Trợ giảng',
-      COORDINATOR: 'Điều phối viên',
+      TRUONG_GLV: 'Trưởng GLV',
+      GLV: 'GLV',
+      HUYNH_TRUONG: 'Huynh trưởng',
+      TRUONG_XU_DOAN: 'Trưởng Xứ đoàn',
     };
     return labels[position];
+  };
+
+  const getTruongNghanhLabel = (truongNghanh?: TruongNghanh) => {
+    const labels: Record<TruongNghanh, string> = {
+      CHIEN: 'Trưởng nghành Chiên',
+      AU: 'Trưởng nghành Ấu',
+      THIEU: 'Trưởng nghành Thiếu',
+      NGHIA: 'Trưởng nghành Nghĩa',
+    };
+    return truongNghanh ? labels[truongNghanh] : '-';
   };
 
   return (
@@ -364,7 +423,7 @@ const GlvView: React.FC<{
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="text-sm font-medium text-gray-700">Lớp phụ trách</label>
-          <p className="mt-1 p-2 bg-gray-50 rounded border">{glv.responsibleClass || '-'}</p>
+          <p className="mt-1 p-2 bg-gray-50 rounded border">{getClassName(glv.responsibleClass)}</p>
         </div>
         <div>
           <label className="text-sm font-medium text-gray-700">Môn phụ trách</label>
@@ -374,11 +433,7 @@ const GlvView: React.FC<{
       <div>
         <label className="text-sm font-medium text-gray-700">Trưởng nhóm</label>
         <p className="mt-1">
-          {glv.isLeader ? (
-            <span className="text-green-600 font-medium">Có</span>
-          ) : (
-            <span className="text-gray-400">Không</span>
-          )}
+          <span className="text-blue-700 font-medium">{getTruongNghanhLabel(glv.truongNghanh)}</span>
         </p>
       </div>
       <div className="flex gap-2 justify-end pt-4">

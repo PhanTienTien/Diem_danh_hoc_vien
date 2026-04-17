@@ -459,7 +459,7 @@ const StudentForm: React.FC<{
     parentEmail: student?.parentEmail || '',
     address: student?.address || '',
     classId: student?.classInfo?.id || preselectedClass?.id,
-    academicYear: `${currentYear}-${parseInt(currentYear) + 1}`,
+    academicYear: student?.classInfo?.academicYear || preselectedClass?.academicYear || `${currentYear}-${parseInt(currentYear) + 1}`,
   });
 
   const regenerateCode = () => {
@@ -511,7 +511,14 @@ const StudentForm: React.FC<{
         <label className="block text-sm font-medium text-gray-700 mb-1">Lớp <span className="text-red-500">*</span></label>
         <select
           value={formData.classId || ''}
-          onChange={(e) => setFormData({ ...formData, classId: e.target.value ? parseInt(e.target.value) : undefined })}
+          onChange={(e) => {
+            const selectedClass = classes.find(c => c.id === parseInt(e.target.value));
+            setFormData({
+              ...formData,
+              classId: e.target.value ? parseInt(e.target.value) : undefined,
+              academicYear: selectedClass?.academicYear || `${currentYear}-${parseInt(currentYear) + 1}`
+            });
+          }}
           required
           disabled={readOnly}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
@@ -524,14 +531,23 @@ const StudentForm: React.FC<{
           ))}
         </select>
       </div>
+      <Input
+        label="Năm học"
+        value={formData.academicYear || ''}
+        onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
+        disabled={readOnly}
+        placeholder="VD: 2024-2025"
+      />
       <div className="grid grid-cols-2 gap-4">
         <Input
           label="Ngày sinh"
-          type="date"
+          type="text"
           value={formData.dateOfBirth}
           onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
           required
           disabled={readOnly}
+          placeholder="VD: 26/06/2010"
+          pattern="^\d{2}/\d{2}/\d{4}$"
         />
         <Input
           label="SĐT phụ huynh"
