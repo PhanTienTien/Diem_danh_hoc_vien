@@ -289,14 +289,19 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public ResponseEntity<ApiResponse<String>> createUser(CreateUserRequest request) {
         try {
+            log.info("Creating user with request: username={}, email={}, role={}",
+                    request.getUsername(), request.getEmail(), request.getRole());
+
             if (userRepository.existsByEmail(request.getEmail())) {
+                log.warn("Email already exists: {}", request.getEmail());
                 throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
             }
-            
+
             if (userRepository.existsByUsername(request.getUsername())) {
+                log.warn("Username already exists: {}", request.getUsername());
                 throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
             }
-            
+
             User user = User.builder()
                     .username(request.getUsername())
                     .email(request.getEmail())
@@ -304,14 +309,14 @@ public class AuthServiceImpl implements AuthService {
                     .role(request.getRole())
                     .status(UserStatus.ACTIVE)
                     .build();
-            
+
             userRepository.save(user);
-            
+
             log.info("User created by admin: {}", request.getUsername());
-            
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("User created successfully", "User created"));
-                    
+
         } catch (BusinessException e) {
             log.error("Business error while creating user: {}", e.getMessage());
             return ResponseEntity.badRequest()
@@ -319,7 +324,7 @@ public class AuthServiceImpl implements AuthService {
         } catch (Exception e) {
             log.error("Unexpected error while creating user: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "User creation failed"));
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), e.getMessage()));
         }
     }
     

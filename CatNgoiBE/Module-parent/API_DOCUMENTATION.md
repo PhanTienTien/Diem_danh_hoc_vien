@@ -290,7 +290,6 @@ GET /api/students
         "lastName": "string",
         "dateOfBirth": "YYYY-MM-DD",
         "phoneNumber": "string",
-        "address": "string",
         "className": "string",
         "status": "ACTIVE | INACTIVE",
         "qrCode": "string"

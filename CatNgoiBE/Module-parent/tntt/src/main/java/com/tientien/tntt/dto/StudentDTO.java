@@ -21,8 +21,6 @@ public class StudentDTO {
     private String fullName;
     private LocalDate dateOfBirth;
     private String parentPhone;
-    private String parentEmail;
-    private String address;
     private StudentStatus status;
     private LocalDate joinDate;
     private ClassInfoDTO classInfo;

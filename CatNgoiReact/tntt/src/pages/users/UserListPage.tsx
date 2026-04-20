@@ -91,7 +91,29 @@ export const UserListPage: React.FC = () => {
       setEditingUser(null);
       loadUsers();
     } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi lưu user');
+      console.error('Lỗi chi tiết khi lưu user:', error);
+      console.error('Response data:', error.response?.data);
+      console.error('Response status:', error.response?.status);
+      console.error('Response headers:', error.response?.headers);
+
+      const responseData = error.response?.data;
+      let errorMessage = 'Lỗi khi lưu user';
+
+      if (responseData?.message) {
+        errorMessage = responseData.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      // Hiển thị chi tiết lỗi nếu có field errors
+      if (responseData?.data && typeof responseData.data === 'object') {
+        const fieldErrors = Object.entries(responseData.data)
+          .map(([field, msg]) => `${field}: ${msg}`)
+          .join('\n');
+        errorMessage = `Lỗi xác thực:\n${fieldErrors}`;
+      }
+
+      showToast('error', errorMessage);
     }
   };
 
@@ -259,6 +281,7 @@ const UserForm: React.FC<{
   onSave: (data: UpdateUserRequest | CreateUserRequest) => void;
   onCancel: () => void;
 }> = ({ user, onSave, onCancel }) => {
+  const { showToast } = useToast();
   const [formData, setFormData] = useState<UpdateUserRequest | CreateUserRequest>(
     user ? {
       username: user.username,
@@ -273,8 +296,83 @@ const UserForm: React.FC<{
     }
   );
 
+  const validateForm = (): boolean => {
+    // Validation khi tạo user mới
+    if (!user) {
+      const data = formData as CreateUserRequest;
+
+      if (!data.username || data.username.trim().length === 0) {
+        showToast('error', 'Username không được để trống');
+        return false;
+      }
+
+      if (data.username.length < 3 || data.username.length > 50) {
+        showToast('error', 'Username phải từ 3 đến 50 ký tự');
+        return false;
+      }
+
+      if (!data.email || data.email.trim().length === 0) {
+        showToast('error', 'Email không được để trống');
+        return false;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(data.email)) {
+        showToast('error', 'Email không đúng định dạng');
+        return false;
+      }
+
+      if (!data.password || data.password.trim().length === 0) {
+        showToast('error', 'Password không được để trống');
+        return false;
+      }
+
+      if (data.password.length < 6) {
+        showToast('error', 'Password phải có ít nhất 6 ký tự');
+        return false;
+      }
+
+      if (!data.role) {
+        showToast('error', 'Vai trò không được để trống');
+        return false;
+      }
+    }
+
+    // Validation khi cập nhật user (validate nếu field được điền)
+    if (user) {
+      if ('username' in formData && formData.username) {
+        if (formData.username.length < 3 || formData.username.length > 50) {
+          showToast('error', 'Username phải từ 3 đến 50 ký tự');
+          return false;
+        }
+      }
+
+      if ('email' in formData && formData.email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(formData.email)) {
+          showToast('error', 'Email không đúng định dạng');
+          return false;
+        }
+      }
+
+      if ('password' in formData && formData.password) {
+        if ((formData.password as string).length < 6) {
+          showToast('error', 'Password phải có ít nhất 6 ký tự');
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validateForm()) {
+      return;
+    }
+
     onSave(formData);
   };
 
@@ -286,7 +384,6 @@ const UserForm: React.FC<{
           value={'username' in formData ? formData.username : ''}
           onChange={(e) => setFormData({ ...formData, username: e.target.value })}
           placeholder="Nhập username"
-          required={!user}
         />
       </div>
       <div>
@@ -296,7 +393,6 @@ const UserForm: React.FC<{
           value={'email' in formData ? formData.email : ''}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           placeholder="Nhập email"
-          required={!user}
         />
       </div>
       <div>
@@ -308,7 +404,6 @@ const UserForm: React.FC<{
           value={'password' in formData ? formData.password : ''}
           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
           placeholder={user ? 'Để trống nếu không đổi mật khẩu' : 'Nhập mật khẩu (tối thiểu 6 ký tự)'}
-          required={!user}
         />
       </div>
       <div>
@@ -317,7 +412,6 @@ const UserForm: React.FC<{
           value={formData.role || ''}
           onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          required={!user}
         >
           <option value="">{user ? '-- Giữ nguyên --' : '-- Chọn vai trò --'}</option>
           <option value="ADMIN">Admin</option>

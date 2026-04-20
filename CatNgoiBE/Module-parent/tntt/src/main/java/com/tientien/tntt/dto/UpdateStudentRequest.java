@@ -24,13 +24,6 @@ public class UpdateStudentRequest {
     @Size(max = 20, message = "Parent phone must not exceed 20 characters")
     private String parentPhone;
 
-    @Email(message = "Invalid parent email format")
-    @Size(max = 100, message = "Parent email must not exceed 100 characters")
-    private String parentEmail;
-
-    @Size(max = 200, message = "Address must not exceed 200 characters")
-    private String address;
-
     private StudentStatus status;
 
     // Manual getters and setters to bypass Lombok issues
@@ -72,22 +65,6 @@ public class UpdateStudentRequest {
 
     public void setParentPhone(String parentPhone) {
         this.parentPhone = parentPhone;
-    }
-
-    public String getParentEmail() {
-        return parentEmail;
-    }
-
-    public void setParentEmail(String parentEmail) {
-        this.parentEmail = parentEmail;
-    }
-
-    public String getAddress() {
-        return address;
-    }
-
-    public void setAddress(String address) {
-        this.address = address;
     }
 
     public StudentStatus getStatus() {

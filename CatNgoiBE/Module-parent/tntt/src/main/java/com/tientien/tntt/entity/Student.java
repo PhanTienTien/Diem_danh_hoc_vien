@@ -40,12 +40,6 @@ public class Student extends BaseEntity {
     @Column(name = "parent_phone")
     private String parentPhone;
     
-    @Column(name = "parent_email")
-    private String parentEmail;
-    
-    @Column(name = "address")
-    private String address;
-    
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StudentStatus status;
@@ -66,8 +60,6 @@ public class Student extends BaseEntity {
         private String fullName;
         private LocalDate dateOfBirth;
         private String parentPhone;
-        private String parentEmail;
-        private String address;
         private StudentStatus status;
         private LocalDate joinDate;
         private String createdBy;
@@ -102,16 +94,6 @@ public class Student extends BaseEntity {
             return this;
         }
         
-        public StudentBuilder parentEmail(String parentEmail) {
-            this.parentEmail = parentEmail;
-            return this;
-        }
-        
-        public StudentBuilder address(String address) {
-            this.address = address;
-            return this;
-        }
-        
         public StudentBuilder status(StudentStatus status) {
             this.status = status;
             return this;
@@ -135,8 +117,6 @@ public class Student extends BaseEntity {
             student.fullName = this.fullName;
             student.dateOfBirth = this.dateOfBirth;
             student.parentPhone = this.parentPhone;
-            student.parentEmail = this.parentEmail;
-            student.address = this.address;
             student.status = this.status != null ? this.status : StudentStatus.ACTIVE;
             student.joinDate = this.joinDate;
             student.createdBy = this.createdBy;
@@ -191,22 +171,6 @@ public class Student extends BaseEntity {
     
     public void setParentPhone(String parentPhone) {
         this.parentPhone = parentPhone;
-    }
-    
-    public String getParentEmail() {
-        return parentEmail;
-    }
-    
-    public void setParentEmail(String parentEmail) {
-        this.parentEmail = parentEmail;
-    }
-    
-    public String getAddress() {
-        return address;
-    }
-    
-    public void setAddress(String address) {
-        this.address = address;
     }
     
     public StudentStatus getStatus() {

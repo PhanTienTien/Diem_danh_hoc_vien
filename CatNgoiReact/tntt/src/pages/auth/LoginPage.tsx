@@ -16,6 +16,18 @@ export const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validation theo backend LoginRequest
+    if (!username || username.trim().length === 0) {
+      showToast('error', 'Username không được để trống');
+      return;
+    }
+
+    if (!password || password.trim().length === 0) {
+      showToast('error', 'Password không được để trống');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -23,7 +35,10 @@ export const LoginPage: React.FC = () => {
       showToast('success', 'Đăng nhập thành công!');
       navigate('/dashboard');
     } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Đăng nhập thất bại');
+      console.error('Lỗi chi tiết khi đăng nhập:', error);
+      console.error('Response data:', error.response?.data);
+      const errorMessage = error.response?.data?.message || 'Đăng nhập thất bại';
+      showToast('error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -42,7 +57,6 @@ export const LoginPage: React.FC = () => {
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              required
               placeholder="Nhập tên đăng nhập"
             />
             <Input
@@ -50,7 +64,6 @@ export const LoginPage: React.FC = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
               placeholder="Nhập mật khẩu"
             />
             <Button type="submit" className="w-full" disabled={isLoading}>

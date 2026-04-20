@@ -25,13 +25,40 @@ export const RegisterPage: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.password !== formData.confirmPassword) {
-      showToast('error', 'Mật khẩu xác nhận không khớp');
+    // Validation theo backend RegisterRequest
+    if (!formData.username || formData.username.trim().length === 0) {
+      showToast('error', 'Username không được để trống');
+      return;
+    }
+
+    if (formData.username.length < 3 || formData.username.length > 50) {
+      showToast('error', 'Username phải từ 3 đến 50 ký tự');
+      return;
+    }
+
+    if (!formData.email || formData.email.trim().length === 0) {
+      showToast('error', 'Email không được để trống');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      showToast('error', 'Email không đúng định dạng');
+      return;
+    }
+
+    if (!formData.password || formData.password.trim().length === 0) {
+      showToast('error', 'Password không được để trống');
       return;
     }
 
     if (formData.password.length < 6) {
-      showToast('error', 'Mật khẩu phải có ít nhất 6 ký tự');
+      showToast('error', 'Password phải có ít nhất 6 ký tự');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      showToast('error', 'Mật khẩu xác nhận không khớp');
       return;
     }
 
@@ -46,7 +73,10 @@ export const RegisterPage: React.FC = () => {
       showToast('success', 'Đăng ký thành công! Kiểm tra email để nhận OTP.');
       setShowOtp(true);
     } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Đăng ký thất bại');
+      console.error('Lỗi chi tiết khi đăng ký:', error);
+      console.error('Response data:', error.response?.data);
+      const errorMessage = error.response?.data?.message || 'Đăng ký thất bại';
+      showToast('error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -67,10 +97,7 @@ export const RegisterPage: React.FC = () => {
                 type="text"
                 value={formData.username}
                 onChange={handleChange}
-                required
                 placeholder="3-50 ký tự"
-                minLength={3}
-                maxLength={50}
               />
               <Input
                 label="Email"
@@ -78,7 +105,6 @@ export const RegisterPage: React.FC = () => {
                 type="email"
                 value={formData.email}
                 onChange={handleChange}
-                required
                 placeholder="Nhập email của bạn"
               />
               <Input
@@ -87,9 +113,7 @@ export const RegisterPage: React.FC = () => {
                 type="password"
                 value={formData.password}
                 onChange={handleChange}
-                required
                 placeholder="Tối thiểu 6 ký tự"
-                minLength={6}
               />
               <Input
                 label="Xác nhận mật khẩu"
@@ -97,7 +121,6 @@ export const RegisterPage: React.FC = () => {
                 type="password"
                 value={formData.confirmPassword}
                 onChange={handleChange}
-                required
                 placeholder="Nhập lại mật khẩu"
               />
               <Button type="submit" className="w-full" disabled={isLoading}>
@@ -145,6 +168,12 @@ const VerifyOtpForm: React.FC<{ email: string; onSuccess: () => void }> = ({ ema
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (otp.length !== 6 || !/^[0-9]{6}$/.test(otp)) {
+      showToast('error', 'Mã OTP phải là 6 chữ số');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -182,8 +211,6 @@ const VerifyOtpForm: React.FC<{ email: string; onSuccess: () => void }> = ({ ema
           onChange={(e) => setOtp(e.target.value)}
           required
           placeholder="Nhập 6 chữ số"
-          maxLength={6}
-          pattern="[0-9]{6}"
         />
         <Button type="submit" className="w-full" disabled={isLoading}>
           {isLoading ? 'Đang xác thực...' : 'Xác Thực'}

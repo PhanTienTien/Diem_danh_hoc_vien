@@ -79,8 +79,6 @@ export interface Student {
   fullName: string;
   dateOfBirth?: string;
   parentPhone?: string;
-  parentEmail?: string;
-  address?: string;
   status: StudentStatus;
   joinDate?: string;
   classInfo?: {
@@ -96,8 +94,6 @@ export interface CreateStudentRequest {
   fullName: string;
   dateOfBirth: string;
   parentPhone: string;
-  parentEmail?: string;
-  address?: string;
   classId?: number;
   academicYear?: string;
 }
@@ -108,8 +104,6 @@ export interface UpdateStudentRequest {
   fullName?: string;
   dateOfBirth?: string;
   parentPhone?: string;
-  parentEmail?: string;
-  address?: string;
   status?: StudentStatus;
 }
 

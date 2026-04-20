@@ -282,6 +282,7 @@ const GlvForm: React.FC<{
   onCancel: () => void;
   readOnly?: boolean;
 }> = ({ glv, classes, onSave, onCancel, readOnly }) => {
+  const { showToast } = useToast();
   const [formData, setFormData] = useState<CreateGlvRequest>(
     glv || {
       christianName: '',
@@ -294,8 +295,90 @@ const GlvForm: React.FC<{
     }
   );
 
+  const validateForm = (): boolean => {
+    // Validation khi tạo GLV mới
+    if (!glv) {
+      if (!formData.christianName || formData.christianName.trim().length === 0) {
+        showToast('error', 'Tên Thánh không được để trống');
+        return false;
+      }
+
+      if (formData.christianName.length > 100) {
+        showToast('error', 'Tên Thánh không được quá 100 ký tự');
+        return false;
+      }
+
+      if (!formData.fullName || formData.fullName.trim().length === 0) {
+        showToast('error', 'Họ và tên không được để trống');
+        return false;
+      }
+
+      if (formData.fullName.length > 100) {
+        showToast('error', 'Họ và tên không được quá 100 ký tự');
+        return false;
+      }
+
+      if (!formData.phoneNumber || formData.phoneNumber.trim().length === 0) {
+        showToast('error', 'Số điện thoại không được để trống');
+        return false;
+      }
+
+      if (formData.phoneNumber.length > 20) {
+        showToast('error', 'Số điện thoại không được quá 20 ký tự');
+        return false;
+      }
+
+      // Validation format SĐT Việt Nam: bắt đầu bằng 0, đúng 10 số
+      const phoneRegex = /^0\d{9}$/;
+      if (!phoneRegex.test(formData.phoneNumber)) {
+        showToast('error', 'SĐT không đúng định dạng (bắt đầu bằng 0, đúng 10 số)');
+        return false;
+      }
+
+      if (!formData.position) {
+        showToast('error', 'Vị trí không được để trống');
+        return false;
+      }
+    } else {
+      // Validation khi cập nhật GLV (validate nếu field được điền)
+      if (formData.christianName && formData.christianName.trim().length > 0) {
+        if (formData.christianName.length > 100) {
+          showToast('error', 'Tên Thánh không được quá 100 ký tự');
+          return false;
+        }
+      }
+
+      if (formData.fullName && formData.fullName.trim().length > 0) {
+        if (formData.fullName.length > 100) {
+          showToast('error', 'Họ và tên không được quá 100 ký tự');
+          return false;
+        }
+      }
+
+      if (formData.phoneNumber && formData.phoneNumber.trim().length > 0) {
+        if (formData.phoneNumber.length > 20) {
+          showToast('error', 'Số điện thoại không được quá 20 ký tự');
+          return false;
+        }
+
+        const phoneRegex = /^0\d{9}$/;
+        if (!phoneRegex.test(formData.phoneNumber)) {
+          showToast('error', 'SĐT không đúng định dạng (bắt đầu bằng 0, đúng 10 số)');
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validateForm()) {
+      return;
+    }
+
     onSave(formData);
   };
 
@@ -305,21 +388,18 @@ const GlvForm: React.FC<{
         label="Tên Thánh"
         value={formData.christianName}
         onChange={(e) => setFormData({ ...formData, christianName: e.target.value })}
-        required
         disabled={readOnly}
       />
       <Input
         label="Họ tên"
         value={formData.fullName}
         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-        required
         disabled={readOnly}
       />
       <Input
         label="Số điện thoại"
         value={formData.phoneNumber}
         onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-        required
         disabled={readOnly}
       />
       <div>
@@ -328,7 +408,6 @@ const GlvForm: React.FC<{
           value={formData.position}
           onChange={(e) => setFormData({ ...formData, position: e.target.value as TeacherPosition })}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          required
           disabled={readOnly}
         >
           <option value="TRUONG_GLV">Trưởng GLV</option>

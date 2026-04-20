@@ -468,28 +468,159 @@ const StudentForm: React.FC<{
   onCancel: () => void;
   readOnly?: boolean;
 }> = ({ student, allStudents = [], classes = [], preselectedClass, onSave, onCancel, readOnly }) => {
+  const { showToast } = useToast();
   const currentYear = new Date().getFullYear().toString();
-  const [formData, setFormData] = useState<CreateStudentRequest>({
+  const [allStudentsForCode, setAllStudentsForCode] = useState<Student[]>(allStudents);
+  const [isLoadingAllStudents, setIsLoadingAllStudents] = useState(false);
+  const [formData, setFormData] = useState<CreateStudentRequest & { status?: StudentStatus }>({
     studentCode: student?.studentCode || generateNextStudentCode(allStudents),
     christianName: student?.christianName || '',
     fullName: student?.fullName || '',
     dateOfBirth: student?.dateOfBirth || '',
     parentPhone: student?.parentPhone || '',
-    parentEmail: student?.parentEmail || '',
-    address: student?.address || '',
     classId: student?.classInfo?.id || preselectedClass?.id,
     academicYear: student?.classInfo?.academicYear || preselectedClass?.academicYear || `${currentYear}-${parseInt(currentYear) + 1}`,
+    status: student?.status || 'ACTIVE',
   });
+
+  // Fetch all students from database for accurate code generation
+  useEffect(() => {
+    if (!student) {
+      fetchAllStudentsForCode();
+    }
+  }, []);
+
+  const fetchAllStudentsForCode = async () => {
+    setIsLoadingAllStudents(true);
+    try {
+      const response = await studentService.getAllStudents({ size: 1000 });
+      if (response.success) {
+        setAllStudentsForCode(response.data.content);
+        // Update the initial code with the correct value
+        setFormData(prev => ({
+          ...prev,
+          studentCode: generateNextStudentCode(response.data.content)
+        }));
+      }
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh');
+    } finally {
+      setIsLoadingAllStudents(false);
+    }
+  };
 
   const regenerateCode = () => {
     if (!readOnly) {
-      setFormData({ ...formData, studentCode: generateNextStudentCode(allStudents) });
+      setFormData({ ...formData, studentCode: generateNextStudentCode(allStudentsForCode) });
     }
+  };
+
+  const validateForm = (): boolean => {
+    // Validation khi tạo học sinh mới
+    if (!student) {
+      if (!formData.studentCode || formData.studentCode.trim().length === 0) {
+        showToast('error', 'Mã học sinh không được để trống');
+        return false;
+      }
+
+      if (formData.studentCode.length > 20) {
+        showToast('error', 'Mã học sinh không được quá 20 ký tự');
+        return false;
+      }
+
+      if (!formData.fullName || formData.fullName.trim().length === 0) {
+        showToast('error', 'Họ và tên không được để trống');
+        return false;
+      }
+
+      if (formData.fullName.length > 100) {
+        showToast('error', 'Họ và tên không được quá 100 ký tự');
+        return false;
+      }
+
+      if (!formData.parentPhone || formData.parentPhone.trim().length === 0) {
+        showToast('error', 'SĐT phụ huynh không được để trống');
+        return false;
+      }
+
+      if (formData.parentPhone.length > 20) {
+        showToast('error', 'SĐT phụ huynh không được quá 20 ký tự');
+        return false;
+      }
+
+      // Validation format SĐT Việt Nam: bắt đầu bằng 0, đúng 10 số
+      const phoneRegex = /^0\d{9}$/;
+      if (!phoneRegex.test(formData.parentPhone)) {
+        showToast('error', 'SĐT không đúng định dạng (bắt đầu bằng 0, đúng 10 số)');
+        return false;
+      }
+
+      if (!formData.classId) {
+        showToast('error', 'Lớp không được để trống');
+        return false;
+      }
+    } else {
+      // Validation khi cập nhật học sinh (validate nếu field được điền)
+      if (formData.studentCode && formData.studentCode.length > 20) {
+        showToast('error', 'Mã học sinh không được quá 20 ký tự');
+        return false;
+      }
+
+      if (formData.fullName && formData.fullName.trim().length > 0) {
+        if (formData.fullName.length > 100) {
+          showToast('error', 'Họ và tên không được quá 100 ký tự');
+          return false;
+        }
+      }
+
+      if (formData.parentPhone && formData.parentPhone.trim().length > 0) {
+        if (formData.parentPhone.length > 20) {
+          showToast('error', 'SĐT phụ huynh không được quá 20 ký tự');
+          return false;
+        }
+
+        const phoneRegex = /^0\d{9}$/;
+        if (!phoneRegex.test(formData.parentPhone)) {
+          showToast('error', 'SĐT không đúng định dạng (bắt đầu bằng 0, đúng 10 số)');
+          return false;
+        }
+      }
+    }
+
+    // Validation tên Thánh (optional)
+    if (formData.christianName && formData.christianName.length > 50) {
+      showToast('error', 'Tên Thánh không được quá 50 ký tự');
+      return false;
+    }
+
+    // Validation ngày sinh (optional, nhưng nếu có thì phải đúng format)
+    if (formData.dateOfBirth && !/^\d{2}\/\d{2}\/\d{4}$/.test(formData.dateOfBirth)) {
+      showToast('error', 'Ngày sinh phải có định dạng DD/MM/YYYY');
+      return false;
+    }
+
+    return true;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+
+    if (!validateForm()) {
+      return;
+    }
+
+    // Khi tạo mới, không gửi status field
+    // Khi cập nhật, không gửi classId và academicYear vì UpdateStudentRequest không có các field này
+    const dataToSave = student ? { ...formData } : { ...formData };
+    if (!student && 'status' in dataToSave) {
+      delete (dataToSave as any).status;
+    }
+    if (student) {
+      delete (dataToSave as any).classId;
+      delete (dataToSave as any).academicYear;
+    }
+
+    onSave(dataToSave);
   };
 
   return (
@@ -500,14 +631,13 @@ const StudentForm: React.FC<{
             label="Mã học sinh"
             value={formData.studentCode}
             onChange={(e) => setFormData({ ...formData, studentCode: e.target.value })}
-            required
-            disabled={readOnly}
+            disabled={readOnly || isLoadingAllStudents}
             placeholder="VD: CN001"
           />
         </div>
         {!readOnly && (
-          <Button type="button" variant="outline" onClick={regenerateCode} title="Tạo mã mới">
-            <RefreshCw className="w-4 h-4" />
+          <Button type="button" variant="outline" onClick={regenerateCode} disabled={isLoadingAllStudents} title="Tạo mã mới">
+            <RefreshCw className={`w-4 h-4 ${isLoadingAllStudents ? 'animate-spin' : ''}`} />
           </Button>
         )}
       </div>
@@ -522,7 +652,6 @@ const StudentForm: React.FC<{
         label="Họ và tên"
         value={formData.fullName}
         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-        required
         disabled={readOnly}
         placeholder="VD: Nguyễn Văn A"
       />
@@ -538,7 +667,6 @@ const StudentForm: React.FC<{
               academicYear: selectedClass?.academicYear || `${currentYear}-${parseInt(currentYear) + 1}`
             });
           }}
-          required
           disabled={readOnly}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
         >
@@ -563,35 +691,32 @@ const StudentForm: React.FC<{
           type="text"
           value={formData.dateOfBirth}
           onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-          required
           disabled={readOnly}
           placeholder="VD: 26/06/2010"
-          pattern="^\d{2}/\d{2}/\d{4}$"
         />
         <Input
           label="SĐT phụ huynh"
           value={formData.parentPhone}
           onChange={(e) => setFormData({ ...formData, parentPhone: e.target.value })}
-          required
           disabled={readOnly}
           placeholder="VD: 0901234567"
         />
       </div>
-      <Input
-        label="Email phụ huynh"
-        type="email"
-        value={formData.parentEmail || ''}
-        onChange={(e) => setFormData({ ...formData, parentEmail: e.target.value })}
-        disabled={readOnly}
-        placeholder="VD: phuhuynh@email.com (không bắt buộc)"
-      />
-      <Input
-        label="Địa chỉ"
-        value={formData.address || ''}
-        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-        disabled={readOnly}
-        placeholder="VD: 123 Đường ABC, Quận 1, TP.HCM (không bắt buộc)"
-      />
+      {student && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+          <select
+            value={formData.status || 'ACTIVE'}
+            onChange={(e) => setFormData({ ...formData, status: e.target.value as StudentStatus })}
+            disabled={readOnly}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+          >
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="INACTIVE">Dừng hoạt động</option>
+            <option value="GRADUATED">Đã tốt nghiệp</option>
+          </select>
+        </div>
+      )}
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
           {readOnly ? 'Đóng' : 'Hủy'}
@@ -671,14 +796,6 @@ const StudentView: React.FC<{
       <div>
         <label className="text-sm font-medium text-gray-700">SĐT phụ huynh</label>
         <p className="mt-1 p-2 bg-gray-50 rounded border">{student.parentPhone || '-'}</p>
-      </div>
-      <div>
-        <label className="text-sm font-medium text-gray-700">Email phụ huynh</label>
-        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.parentEmail || '-'}</p>
-      </div>
-      <div>
-        <label className="text-sm font-medium text-gray-700">Địa chỉ</label>
-        <p className="mt-1 p-2 bg-gray-50 rounded border">{student.address || '-'}</p>
       </div>
       <div>
         <label className="text-sm font-medium text-gray-700">Trạng thái</label>

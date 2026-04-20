@@ -60,8 +60,6 @@ public class StudentServiceImpl implements StudentService {
                     .fullName(request.getFullName())
                     .dateOfBirth(request.getDateOfBirth())
                     .parentPhone(request.getParentPhone())
-                    .parentEmail(request.getParentEmail())
-                    .address(request.getAddress())
                     .status(StudentStatus.ACTIVE)
                     .joinDate(LocalDate.now())
                     .createdBy(createdBy)
@@ -133,12 +131,6 @@ public class StudentServiceImpl implements StudentService {
             }
             if (request.getParentPhone() != null) {
                 student.setParentPhone(request.getParentPhone());
-            }
-            if (request.getParentEmail() != null) {
-                student.setParentEmail(request.getParentEmail());
-            }
-            if (request.getAddress() != null) {
-                student.setAddress(request.getAddress());
             }
             if (request.getStatus() != null) {
                 student.setStatus(request.getStatus());
@@ -331,10 +323,6 @@ public class StudentServiceImpl implements StudentService {
         ValidatorUtil.validateNotBlank(request.getFullName(), "Full name");
         ValidatorUtil.validateNotBlank(request.getParentPhone(), "Parent phone");
         
-        if (request.getParentEmail() != null && !request.getParentEmail().isEmpty()) {
-            ValidatorUtil.validateEmail(request.getParentEmail());
-        }
-        
         if (request.getDateOfBirth() != null && request.getDateOfBirth().isAfter(LocalDate.now())) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "Date of birth cannot be in the future");
         }
@@ -389,8 +377,6 @@ public class StudentServiceImpl implements StudentService {
                 .fullName(student.getFullName())
                 .dateOfBirth(student.getDateOfBirth())
                 .parentPhone(student.getParentPhone())
-                .parentEmail(student.getParentEmail())
-                .address(student.getAddress())
                 .status(student.getStatus())
                 .joinDate(student.getJoinDate())
                 .classInfo(classInfo)

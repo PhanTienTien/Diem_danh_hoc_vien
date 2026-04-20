@@ -166,14 +166,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGenericException(
             Exception ex, WebRequest request) {
-        
-        log.error("Unexpected error occurred", ex);
-        
+
+        log.error("Unexpected error occurred: {}", ex.getMessage(), ex);
+
+        String errorMessage = ex.getMessage();
+        if (errorMessage == null || errorMessage.isEmpty()) {
+            errorMessage = "An unexpected error occurred. Please try again later.";
+        }
+
         ApiResponse<Object> response = ApiResponse.error(
             "INTERNAL_SERVER_ERROR",
-            "An unexpected error occurred. Please try again later."
+            errorMessage
         );
-        
+
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }

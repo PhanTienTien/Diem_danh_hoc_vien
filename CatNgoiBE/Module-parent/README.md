@@ -210,9 +210,7 @@ Content-Type: application/json
 {
   "fullName": "Nguyen Van A",
   "dateOfBirth": "2010-01-01",
-  "parentPhone": "0123456789",
-  "parentEmail": "parent@example.com",
-  "address": "123 Street, City"
+  "parentPhone": "0123456789"
 }
 ```
 
@@ -352,7 +350,7 @@ mvn clean package -Pprod
 
 ### Students Table
 - `id`, `student_code`, `qr_code`, `full_name`
-- `date_of_birth`, `parent_phone`, `parent_email`
+- `date_of_birth`, `parent_phone`
 - `status` (ACTIVE, INACTIVE, GRADUATED)
 
 ### Attendance Table
