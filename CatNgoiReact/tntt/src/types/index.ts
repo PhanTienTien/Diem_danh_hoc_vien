@@ -194,3 +194,49 @@ export interface PageResponse<T> {
   size: number;
   number: number;
 }
+
+// Report Types
+export interface WeeklyStudentReport {
+  stt: number;
+  studentCode: string;
+  christianName: string;
+  fullName: string;
+  totalSessions: number;
+  present: number;
+  absent: number;
+  late: number;
+  attendanceRate: number;
+}
+
+export interface WeeklySummary {
+  weekNumber: number;
+  startDate: string;
+  endDate: string;
+  avgPresent: number;
+  avgAbsent: number;
+  avgLate: number;
+  totalStudents: number;
+}
+
+export interface MonthlySummary {
+  totalStudents: number;
+  totalSessions: number;
+  avgAttendanceRate: number;
+  bestStudent: string;
+  bestStudentRate: number;
+  worstStudent: string;
+  worstStudentRate: number;
+}
+
+export interface MonthlyReport {
+  year: number;
+  month: number;
+  monthName: string;
+  week1?: WeeklyStudentReport[];
+  week2?: WeeklyStudentReport[];
+  week3?: WeeklyStudentReport[];
+  week4?: WeeklyStudentReport[];
+  week5?: WeeklyStudentReport[];
+  weeklySummaries: WeeklySummary[];
+  monthlySummary: MonthlySummary;
+}

@@ -29,7 +29,10 @@ export const AttendancePage: React.FC = () => {
   const [classStudents, setClassStudents] = useState<Student[]>([]);
   const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const savedDate = localStorage.getItem('attendanceSelectedDate');
+    return savedDate || new Date().toISOString().split('T')[0];
+  });
   const [statusFilter, setStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
   const [showModal, setShowModal] = useState(false);
   const [showQrScanner, setShowQrScanner] = useState(false);
@@ -38,6 +41,7 @@ export const AttendancePage: React.FC = () => {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [summaryNotes, setSummaryNotes] = useState('');
+  const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, { total: number; present: number; absent: number; late: number }>>({});
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { showToast } = useToast();
@@ -49,11 +53,17 @@ export const AttendancePage: React.FC = () => {
     loadAttendanceByDate();
   }, []);
 
+  
+
   useEffect(() => {
     if (selectedDate) {
       loadAttendanceByDate();
     }
-  }, [selectedDate, statusFilter]);
+  }, [selectedDate]);
+
+  useEffect(() => {
+    localStorage.setItem('attendanceSelectedDate', selectedDate);
+  }, [selectedDate]);
 
   useEffect(() => {
     if (selectedClass && classes.length > 0) {
@@ -63,6 +73,10 @@ export const AttendancePage: React.FC = () => {
       setAttendanceData({});
     }
   }, [selectedClass, classes]);
+
+  useEffect(() => {
+    loadMonthlyAttendance();
+  }, [classStudents, selectedDate]);
 
   useEffect(() => {
     // Initialize attendance data when class students or existing attendance changes
@@ -136,15 +150,71 @@ export const AttendancePage: React.FC = () => {
       const response = await attendanceService.getAttendanceByDate(selectedDate);
       if (response.success) {
         let filteredData = response.data;
-        if (statusFilter !== 'ALL') {
-          filteredData = filteredData.filter(att => att.status === statusFilter);
-        }
+      // Always load all attendance data, filter only for display
+        
         setAttendances(filteredData);
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadMonthlyAttendance = async () => {
+    if (!selectedClass || classStudents.length === 0) return;
+
+    try {
+      const date = new Date(selectedDate);
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      
+      // Get all Sundays in the current month
+      const sundays: string[] = [];
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      
+      for (let d = firstDay; d <= lastDay; d.setDate(d.getDate() + 1)) {
+        if (d.getDay() === 0) { // Sunday
+          sundays.push(d.toISOString().split('T')[0]);
+        }
+      }
+
+      // Load attendance for all Sundays in the month for all students in the class
+      const monthlyData: Record<number, { total: number; present: number; absent: number; late: number }> = {};
+      
+      for (const student of classStudents) {
+        let total = 0;
+        let present = 0;
+        let absent = 0;
+        let late = 0;
+
+        for (const sunday of sundays) {
+          const response = await attendanceService.getStudentAttendance(student.id, {
+            startDate: sunday,
+            endDate: sunday
+          });
+
+          if (response.success && response.data.length > 0) {
+            total++;
+            const attendance = response.data[0];
+            if (attendance.status === 'PRESENT') {
+              present++;
+            } else if (attendance.status === 'LATE') {
+              late++;
+              present++;
+            } else if (attendance.status === 'ABSENT') {
+              absent++;
+            }
+          }
+        }
+
+        monthlyData[student.id] = { total, present, absent, late };
+      }
+
+      setMonthlyAttendance(monthlyData);
+    } catch (error: any) {
+      console.error('Error loading monthly attendance:', error);
     }
   };
 
@@ -462,6 +532,56 @@ export const AttendancePage: React.FC = () => {
               <div className="text-center py-8">Đang tải...</div>
             ) : classStudents.length > 0 ? (
               <div className="overflow-x-auto">
+                {/* Warning for students with high absence */}
+                {(() => {
+                  const warningStudents = filteredStudents.filter(student => {
+                    const stats = monthlyAttendance[student.id];
+                    if (!stats || stats.total === 0) return false;
+                    const absenceRatio = stats.absent / stats.total;
+                    return absenceRatio >= 2/3;
+                  });
+
+                  if (warningStudents.length === 0) return null;
+
+                  return (
+                    <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <AlertCircle className="w-5 h-5 text-red-600" />
+                        <span className="font-semibold text-red-700">Cảnh cáo học sinh nghỉ nhiều buổi:</span>
+                      </div>
+                      <div className="space-y-1">
+                        {warningStudents.map(student => {
+                          const stats = monthlyAttendance[student.id];
+                          const absenceRatio = stats ? stats.absent / stats.total : 0;
+                          return (
+                            <div key={student.id} className="text-sm text-red-600">
+                              <span className="font-medium">{student.fullName}</span>
+                              <span className="text-gray-500"> ({student.studentCode})</span>
+                              <span> - Đã nghỉ {stats?.absent}/{stats?.total} buổi ({Math.round(absenceRatio * 100)}%)</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Summary - Moved above table */}
+                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
+                  <span className="font-medium">
+                    Tổng: {filteredStudents.length} học sinh {searchTerm && `(đã lọc từ ${classStudents.length})`}
+                  </span>
+                  <span className="text-green-700">
+                    Có mặt: {filteredStudents.filter(s => attendanceData[s.id]?.present).length}
+                  </span>
+                  <span className="text-red-700">
+                    Vắng: {filteredStudents.filter(s => !attendanceData[s.id]?.present).length}
+                  </span>
+                  <span className="text-yellow-700">
+                    Đi muộn: {filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length}
+                  </span>
+                </div>
+
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="bg-gray-100 border-b-2 border-gray-200">
@@ -534,22 +654,6 @@ export const AttendancePage: React.FC = () => {
                     })}
                   </tbody>
                 </table>
-                
-                {/* Summary */}
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
-                  <span className="font-medium">
-                    Tổng: {filteredStudents.length} học sinh {searchTerm && `(đã lọc từ ${classStudents.length})`}
-                  </span>
-                  <span className="text-green-700">
-                    Có mặt: {filteredStudents.filter(s => attendanceData[s.id]?.present).length}
-                  </span>
-                  <span className="text-red-700">
-                    Vắng: {filteredStudents.filter(s => !attendanceData[s.id]?.present).length}
-                  </span>
-                  <span className="text-yellow-700">
-                    Đi muộn: {filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length}
-                  </span>
-                </div>
               </div>
             ) : (
               <div className="text-center py-8 text-gray-500">
@@ -748,3 +852,10 @@ const ManualAttendanceForm: React.FC<{
     </form>
   );
 };
+
+
+
+
+
+
+

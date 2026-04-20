@@ -3,8 +3,13 @@ import { studentService } from '../services/studentService';
 import { classService } from '../services/classService';
 import { glvService } from '../services/glvService';
 import { attendanceService } from '../services/attendanceService';
+import { reportService } from '../services/reportService';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
-import { Users, GraduationCap, UserCheck, Calendar, TrendingUp } from 'lucide-react';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { useToast } from '../components/ui/Toast';
+import { usePermissions } from '../hooks/usePermissions';
+import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText } from 'lucide-react';
 import type { Student, Class, GLV } from '../types';
 
 export const Dashboard: React.FC = () => {
@@ -13,6 +18,13 @@ export const Dashboard: React.FC = () => {
   const [glvs, setGlvs] = useState<GLV[]>([]);
   const [todayAttendance, setTodayAttendance] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [isExporting, setIsExporting] = useState<'excel' | 'pdf' | null>(null);
+  const { showToast } = useToast();
+  const { isAdmin } = usePermissions();
 
   useEffect(() => {
     loadDashboardData();
@@ -22,8 +34,8 @@ export const Dashboard: React.FC = () => {
     setIsLoading(true);
     try {
       const [studentsRes, classesRes, glvsRes] = await Promise.all([
-        studentService.getAllStudents({ size: 1 }),
-        classService.getAllClasses({ size: 1 }),
+        studentService.getAllStudents({ size: 1000 }),
+        classService.getAllClasses({ size: 100 }),
         glvService.getAllGlvs({ size: 100 }),
       ]);
 
@@ -50,17 +62,61 @@ export const Dashboard: React.FC = () => {
     }
   };
 
+  const handleExportExcel = async () => {
+    setIsExporting('excel');
+    try {
+      const blob = await reportService.exportMonthlyReportToExcel(selectedMonth);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BaoCaoDiemDanh_${selectedMonth}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      showToast('success', 'Xuất Excel thành công');
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi xuất Excel');
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    setIsExporting('pdf');
+    try {
+      const blob = await reportService.exportMonthlyReportToPdf(selectedMonth);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BaoCaoDiemDanh_${selectedMonth}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      showToast('success', 'Xuất PDF thành công');
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi xuất PDF');
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const activeStudents = students.filter(s => s.status === 'ACTIVE').length;
+  const activeClasses = classes.length;
+  const leaderCount = glvs.filter(g => g.position === 'TRUONG_GLV').length;
+
   const stats = [
     {
       title: 'Tổng số học sinh',
-      value: students.length > 0 ? students[0].id || 0 : 0,
+      value: activeStudents,
       icon: <Users className="w-8 h-8 text-blue-600" />,
       color: 'bg-blue-50',
       description: 'Học sinh đang hoạt động',
     },
     {
       title: 'Tổng số lớp',
-      value: classes.length > 0 ? classes[0].id || 0 : 0,
+      value: activeClasses,
       icon: <GraduationCap className="w-8 h-8 text-green-600" />,
       color: 'bg-green-50',
       description: 'Lớp học đang hoạt động',
@@ -81,10 +137,6 @@ export const Dashboard: React.FC = () => {
     },
   ];
 
-  const activeStudents = students.filter(s => s.status === 'ACTIVE').length;
-  const activeClasses = classes.length;
-  const leaderCount = glvs.filter(g => g.isLeader).length;
-
   if (isLoading) {
     return (
       <div className="p-6">
@@ -96,6 +148,45 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="p-6">
       <h1 className="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
+
+      {isAdmin && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5" />
+              Xuất Báo Cáo Điểm Danh
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4 items-end flex-wrap">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Chọn tháng</label>
+                <Input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <Button
+                onClick={handleExportExcel}
+                disabled={isExporting === 'excel'}
+              >
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                {isExporting === 'excel' ? 'Đang xuất...' : 'Xuất Excel'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleExportPdf}
+                disabled={isExporting === 'pdf'}
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {isExporting === 'pdf' ? 'Đang xuất...' : 'Xuất PDF'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         {stats.map((stat, index) => (
