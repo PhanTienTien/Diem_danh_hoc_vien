@@ -44,6 +44,7 @@ export interface AuthResponse {
   tokenType: string;
   expiresIn: number;
   role: string;
+  glvPosition?: string;
 }
 
 // User Types
@@ -56,6 +57,7 @@ export interface User {
   email: string;
   role: UserRole;
   status: UserStatus;
+  glvPosition?: string;
 }
 
 export interface UpdateUserRequest {
@@ -131,7 +133,7 @@ export interface CreateClassRequest {
 }
 
 // GLV Types
-export type TeacherPosition = 'TRUONG_GLV' | 'GLV' | 'HUYNH_TRUONG' | 'TRUONG_XU_DOAN';
+export type TeacherPosition = 'TRUONG_GLV' | 'PHO_GLV' | 'GLV' | 'HUYNH_TRUONG' | 'PHO_HUYNH_TRUONG' | 'TRUONG_XU_DOAN';
 export type TruongNghanh = 'CHIEN' | 'AU' | 'THIEU' | 'NGHIA';
 
 export interface GLV {

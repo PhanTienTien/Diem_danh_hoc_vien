@@ -612,7 +612,7 @@ export const AttendancePage: React.FC = () => {
                           <td className="p-3 font-medium text-blue-700">
                             {student.christianName || '-'}
                           </td>
-                          <td className={`p-3 font-medium ${isAbsent ? 'text-gray-500 line-through' : ''}`}>
+                          <td className="p-3 font-medium">
                             {student.fullName}
                           </td>
                           <td className="p-3 text-center">
@@ -620,7 +620,8 @@ export const AttendancePage: React.FC = () => {
                               type="checkbox"
                               checked={record.present}
                               onChange={(e) => handleAttendanceChange(student.id, 'present', e.target.checked)}
-                              className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                              disabled={isUser}
+                              className={`w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUser ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
                             />
                           </td>
                           <td className="p-3 text-sm font-mono">
@@ -630,10 +631,10 @@ export const AttendancePage: React.FC = () => {
                             <select
                               value={record.present ? record.status : 'ABSENT'}
                               onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
-                              disabled={!record.present}
+                              disabled={!record.present || isUser}
                               className={`w-full px-2 py-1 text-sm rounded border ${
                                 getAttendanceStatusColor(record.present, record.status)
-                              } ${!record.present ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
                             >
                               <option value="ON_TIME">Đúng giờ</option>
                               <option value="LATE">Đi muộn</option>
@@ -645,8 +646,9 @@ export const AttendancePage: React.FC = () => {
                               type="text"
                               value={record.notes}
                               onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
+                              disabled={isUser}
                               placeholder="Ghi chú..."
-                              className="w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              className={`w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                             />
                           </td>
                         </tr>

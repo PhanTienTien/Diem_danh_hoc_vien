@@ -41,8 +41,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: 0, // This should come from the API
         username,
         email: '',
-        role: role as 'USER' | 'ADMIN',
+        role: role as 'USER' | 'ADMIN' | 'GLV',
         status: 'ACTIVE',
+        glvPosition: response.data.glvPosition,
       };
       localStorage.setItem('user', JSON.stringify(userData));
       setUser(userData);

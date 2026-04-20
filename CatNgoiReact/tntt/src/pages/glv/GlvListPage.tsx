@@ -20,7 +20,7 @@ export const GlvListPage: React.FC = () => {
   const [editingGlv, setEditingGlv] = useState<GLV | null>(null);
   const [viewingGlv, setViewingGlv] = useState<GLV | null>(null);
   const { showToast } = useToast();
-  const { canCreate, canEdit, canDelete, isUser } = usePermissions();
+  const { canCreate, canEdit, canDelete, hasLeadershipPosition } = usePermissions();
 
   useEffect(() => {
     loadGlvs();
@@ -172,7 +172,7 @@ export const GlvListPage: React.FC = () => {
               <Search className="w-4 h-4 mr-2" />
               Tìm kiếm
             </Button>
-            {canCreate && (
+            {hasLeadershipPosition && (
               <Button onClick={() => { setEditingGlv(null); setShowModal(true); }}>
                 <Plus className="w-4 h-4 mr-2" />
                 Thêm mới
@@ -215,11 +215,7 @@ export const GlvListPage: React.FC = () => {
                       </td>
                       <td className="p-3">
                         <div className="flex gap-2">
-                          {isUser ? (
-                            <Button size="sm" variant="outline" onClick={() => { setViewingGlv(glv); setShowModal(true); }}>
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                          ) : (
+                          {hasLeadershipPosition ? (
                             <>
                               <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
                                 <Edit className="w-4 h-4" />
@@ -228,6 +224,10 @@ export const GlvListPage: React.FC = () => {
                                 <Trash2 className="w-4 h-4" />
                               </Button>
                             </>
+                          ) : (
+                            <Button size="sm" variant="outline" onClick={() => { setViewingGlv(glv); setShowModal(true); }}>
+                              <Eye className="w-4 h-4" />
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -254,7 +254,7 @@ export const GlvListPage: React.FC = () => {
             classes={classes}
             onSave={handleSave}
             onCancel={() => { setShowModal(false); setEditingGlv(null); }}
-            readOnly={!canEdit && !!editingGlv}
+            readOnly={!hasLeadershipPosition && !!editingGlv}
           />
         )}
       </Modal>

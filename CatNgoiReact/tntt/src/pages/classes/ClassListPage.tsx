@@ -183,11 +183,7 @@ export const ClassListPage: React.FC = () => {
                             >
                               <UserPlus className="w-4 h-4" />
                             </Button>
-                            {isUser ? (
-                              <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                            ) : (
+                            {canEdit ? (
                               <>
                                 <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
                                   <Edit className="w-4 h-4" />
@@ -196,6 +192,10 @@ export const ClassListPage: React.FC = () => {
                                   <Trash2 className="w-4 h-4" />
                                 </Button>
                               </>
+                            ) : (
+                              <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
                             )}
                           </div>
                         </td>

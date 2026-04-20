@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     role ENUM('ADMIN', 'GLV', 'USER') NOT NULL,
+    glv_position ENUM('TRUONG_GLV', 'PHO_GLV', 'GLV', 'HUYNH_TRUONG', 'PHO_HUYNH_TRUONG', 'TRUONG_XU_DOAN') NULL,
     status ENUM('ACTIVE', 'LOCKED', 'DISABLED', 'PENDING_VERIFICATION') NOT NULL DEFAULT 'ACTIVE',
     failed_login_attempts INT DEFAULT 0,
     locked_until TIMESTAMP NULL,
@@ -28,10 +29,11 @@ CREATE TABLE IF NOT EXISTS users (
     updated_by VARCHAR(50) NULL,
     is_deleted BOOLEAN DEFAULT FALSE,
     version BIGINT DEFAULT 0,
-    
+
     INDEX idx_users_username (username),
     INDEX idx_users_email (email),
     INDEX idx_users_status (status),
+    INDEX idx_users_glv_position (glv_position),
     INDEX idx_users_created_at (created_at)
 );
 

@@ -42,6 +42,10 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private Role role;
     
+    @Enumerated(EnumType.STRING)
+    @Column(name = "glv_position")
+    private com.tientien.common.enums.TeacherPosition glvPosition;
+    
     @Column(name = "failed_login_attempts")
     private Integer failedLoginAttempts = 0;
     

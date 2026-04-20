@@ -85,6 +85,7 @@ public class AuthServiceImpl implements AuthService {
                     .tokenType("Bearer")
                     .expiresIn(jwtService.getAccessTokenExpiration())
                     .role(user.getRole().name())
+                    .glvPosition(user.getGlvPosition() != null ? user.getGlvPosition().name() : null)
                     .build();
             
             log.info("User logged in successfully: {}", user.getUsername());

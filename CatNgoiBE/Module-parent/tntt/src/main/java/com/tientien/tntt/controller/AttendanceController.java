@@ -58,7 +58,7 @@ public class AttendanceController {
     }
     
     @GetMapping("/date/{date}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<Attendance>>> getAttendanceByDate(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         
@@ -66,7 +66,7 @@ public class AttendanceController {
     }
     
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<Page<Attendance>>> searchAttendance(
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -89,7 +89,7 @@ public class AttendanceController {
     }
 
     @GetMapping("/class/{classId}/students")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<com.tientien.tntt.entity.Student>>> getStudentsInClassForAttendance(
             @PathVariable Long classId,
             @RequestParam String academicYear) {
