@@ -16,6 +16,8 @@ export const GlvListPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [positionFilter, setPositionFilter] = useState<'ALL' | TeacherPosition>('ALL');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingGlv, setEditingGlv] = useState<GLV | null>(null);
   const [viewingGlv, setViewingGlv] = useState<GLV | null>(null);
@@ -25,7 +27,7 @@ export const GlvListPage: React.FC = () => {
   useEffect(() => {
     loadGlvs();
     loadClasses();
-  }, []);
+  }, [page, positionFilter]);
 
   // Debounced auto-search when searchTerm changes
   useEffect(() => {
@@ -38,18 +40,20 @@ export const GlvListPage: React.FC = () => {
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm]);
+  }, [searchTerm, page, positionFilter]);
 
   const loadGlvs = async () => {
     setIsLoading(true);
     try {
-      const response = await glvService.getAllGlvs();
+      const response = await glvService.getAllGlvs({ page, size: 10 });
       if (response.success) {
         let filteredData = response.data;
         if (positionFilter !== 'ALL') {
           filteredData = filteredData.filter(glv => glv.position === positionFilter);
         }
         setGlvs(filteredData);
+        // Calculate total pages based on data length (since API doesn't return pagination info)
+        setTotalPages(Math.ceil(filteredData.length / 10));
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách GLV');
@@ -84,6 +88,7 @@ export const GlvListPage: React.FC = () => {
           filteredData = filteredData.filter(glv => glv.position === positionFilter);
         }
         setGlvs(filteredData);
+        setTotalPages(Math.ceil(filteredData.length / 10));
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tìm kiếm');
@@ -163,13 +168,16 @@ export const GlvListPage: React.FC = () => {
           <CardTitle>Danh Sách Giáo Lý Viên</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-4 flex-wrap">
-            <Input
-              placeholder="Tìm kiếm theo tên, số điện thoại..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="flex-1 min-w-[200px]"
-            />
+          <div className="flex gap-4 mb-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                placeholder="Tìm kiếm theo tên, mã, số điện thoại..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
             <select
               value={positionFilter}
               onChange={(e) => setPositionFilter(e.target.value as any)}
@@ -181,10 +189,6 @@ export const GlvListPage: React.FC = () => {
               <option value="HUYNH_TRUONG">Huynh trưởng</option>
               <option value="TRUONG_XU_DOAN">Trưởng Xứ đoàn</option>
             </select>
-            <Button onClick={handleSearch}>
-              <Search className="w-4 h-4 mr-2" />
-              Tìm kiếm
-            </Button>
             {hasLeadershipPosition && (
               <Button onClick={() => { setEditingGlv(null); setShowModal(true); }}>
                 <Plus className="w-4 h-4 mr-2" />
@@ -196,59 +200,91 @@ export const GlvListPage: React.FC = () => {
           {isLoading ? (
             <div className="text-center py-8">Đang tải...</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left p-3">Tên Thánh</th>
-                    <th className="text-left p-3">Họ tên</th>
-                    <th className="text-left p-3">SĐT</th>
-                    <th className="text-left p-3">Vị trí</th>
-                    <th className="text-left p-3">Lớp phụ trách</th>
-                    <th className="text-left p-3">Môn phụ trách</th>
-                    <th className="text-left p-3">Trưởng nhóm</th>
-                    <th className="text-left p-3">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {glvs.map((glv) => (
-                    <tr key={glv.id} className="border-b hover:bg-gray-50">
-                      <td className="p-3">{glv.christianName}</td>
-                      <td className="p-3 font-medium">{glv.fullName}</td>
-                      <td className="p-3">{glv.phoneNumber}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-1 rounded-full text-xs ${getPositionColor(glv.position)}`}>
-                          {getPositionLabel(glv.position)}
-                        </span>
-                      </td>
-                      <td className="p-3">{getClassName(glv.responsibleClass)}</td>
-                      <td className="p-3">{glv.responsibleSubject || '-'}</td>
-                      <td className="p-3">
-                        <span className="text-blue-700 font-medium">{getTruongNghanhLabel(glv.truongNghanh)}</span>
-                      </td>
-                      <td className="p-3">
-                        <div className="flex gap-2">
-                          {hasLeadershipPosition ? (
-                            <>
-                              <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                              <Button size="sm" variant="danger" onClick={() => handleDelete(glv.id)}>
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </>
-                          ) : (
-                            <Button size="sm" variant="outline" onClick={() => { setViewingGlv(glv); setShowModal(true); }}>
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-3">Tên Thánh</th>
+                      <th className="text-left p-3">Họ tên</th>
+                      <th className="text-left p-3">SĐT</th>
+                      <th className="text-left p-3">Vị trí</th>
+                      <th className="text-left p-3">Lớp phụ trách</th>
+                      <th className="text-left p-3">Môn phụ trách</th>
+                      <th className="text-left p-3">Trưởng nhóm</th>
+                      <th className="text-left p-3">Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {glvs.map((glv) => (
+                      <tr key={glv.id} className="border-b hover:bg-gray-50">
+                        <td className="p-3 font-medium text-blue-700">{glv.christianName}</td>
+                        <td className="p-3">{glv.fullName}</td>
+                        <td className="p-3">{glv.phoneNumber}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-1 rounded-full text-xs ${getPositionColor(glv.position)}`}>
+                            {getPositionLabel(glv.position)}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          {glv.responsibleClass ? (
+                            <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">
+                              {getClassName(glv.responsibleClass)}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="p-3">{glv.responsibleSubject || '-'}</td>
+                        <td className="p-3">
+                          <span className="text-blue-700 font-medium">{getTruongNghanhLabel(glv.truongNghanh)}</span>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex gap-2">
+                            {hasLeadershipPosition ? (
+                              <>
+                                <Button size="sm" variant="outline" onClick={() => { setEditingGlv(glv); setShowModal(true); }}>
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button size="sm" variant="danger" onClick={() => handleDelete(glv.id)}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button size="sm" variant="outline" onClick={() => { setViewingGlv(glv); setShowModal(true); }}>
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-sm text-gray-600">
+                  Trang {page + 1} / {totalPages || 1}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                  >
+                    Trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.max(0, p + 1))}
+                    disabled={page >= totalPages - 1}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -288,7 +324,7 @@ const GlvForm: React.FC<{
       christianName: '',
       fullName: '',
       phoneNumber: '',
-      position: 'GLV',
+      position: 'HUYNH_TRUONG',
       responsibleClass: '',
       responsibleSubject: '',
       truongNghanh: undefined,
@@ -389,18 +425,21 @@ const GlvForm: React.FC<{
         value={formData.christianName}
         onChange={(e) => setFormData({ ...formData, christianName: e.target.value })}
         disabled={readOnly}
+        placeholder="VD: Giuse, Maria, Phaolô... (không bắt buộc)"
       />
       <Input
         label="Họ tên"
         value={formData.fullName}
         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
         disabled={readOnly}
+        placeholder="VD: Nguyễn Văn A"
       />
       <Input
         label="Số điện thoại"
         value={formData.phoneNumber}
         onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
         disabled={readOnly}
+        placeholder="VD: 0901234567"
       />
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Vị trí</label>
@@ -437,6 +476,7 @@ const GlvForm: React.FC<{
         value={formData.responsibleSubject}
         onChange={(e) => setFormData({ ...formData, responsibleSubject: e.target.value })}
         disabled={readOnly}
+        placeholder="VD: Giáo Lý"
       />
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Trưởng nghành</label>
