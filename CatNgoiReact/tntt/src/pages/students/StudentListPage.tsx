@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { studentService } from '../../services/studentService';
 import { classService } from '../../services/classService';
@@ -41,6 +41,26 @@ export const StudentListPage: React.FC = () => {
       window.history.replaceState({}, document.title);
     }
   }, [page, statusFilter, location.state]);
+
+  // Auto-search with debounce when searchTerm changes
+  const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(() => {
+      if (searchTerm) {
+        handleSearch();
+      } else {
+        loadStudents();
+      }
+    }, 500); // 500ms debounce
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, [searchTerm, page, statusFilter]);
 
   const loadClasses = async () => {
     try {
@@ -195,16 +215,15 @@ export const StudentListPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           <div className="flex gap-4 mb-4">
-            <Input
-              placeholder="Tìm kiếm theo tên, mã, số điện thoại..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="flex-1"
-            />
-            <Button onClick={handleSearch}>
-              <Search className="w-4 h-4 mr-2" />
-              Tìm kiếm
-            </Button>
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                placeholder="Tìm kiếm theo tên, mã, số điện thoại..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
