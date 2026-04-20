@@ -692,7 +692,7 @@ const StudentForm: React.FC<{
           value={formData.dateOfBirth}
           onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
           disabled={readOnly}
-          placeholder="VD: 26/06/2010"
+          placeholder="VD: 26/04/2026"
         />
         <Input
           label="SĐT phụ huynh"

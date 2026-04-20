@@ -6,7 +6,7 @@ import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
-import { Search, Edit, Trash2, User as UserIcon } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, User as UserIcon } from 'lucide-react';
 import type { User, UpdateUserRequest, CreateUserRequest, UserRole, UserStatus } from '../../types';
 
 export const UserListPage: React.FC = () => {
@@ -16,6 +16,9 @@ export const UserListPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | UserStatus>('ALL');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [itemsPerPage] = useState(10);
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const { showToast } = useToast();
@@ -27,7 +30,7 @@ export const UserListPage: React.FC = () => {
 
   useEffect(() => {
     filterUsers();
-  }, [searchTerm, roleFilter, statusFilter, allUsers]);
+  }, [searchTerm, roleFilter, statusFilter, allUsers, page]);
 
   const filterUsers = () => {
     let filteredData = [...allUsers];
@@ -48,7 +51,11 @@ export const UserListPage: React.FC = () => {
       filteredData = filteredData.filter(user => user.status === statusFilter);
     }
     
-    setUsers(filteredData);
+    // Client-side pagination
+    const startIndex = page * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    setUsers(filteredData.slice(startIndex, endIndex));
+    setTotalPages(Math.ceil(filteredData.length / itemsPerPage));
   };
 
   const loadUsers = async () => {
@@ -174,13 +181,16 @@ export const UserListPage: React.FC = () => {
           <CardTitle>Quản Lý User</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-4 flex-wrap items-center">
-            <Input
-              placeholder="Tìm kiếm theo tên, email..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="flex-1 min-w-[200px]"
-            />
+          <div className="flex gap-4 mb-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                placeholder="Tìm kiếm theo tên, email..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as any)}
@@ -202,60 +212,80 @@ export const UserListPage: React.FC = () => {
               <option value="DISABLED">Vô hiệu hóa</option>
               <option value="LOCKED">Khóa</option>
             </select>
-            <Button onClick={loadUsers}>
-              <Search className="w-4 h-4 mr-2" />
-              Tìm kiếm
-            </Button>
-            <Button onClick={() => { setEditingUser(null); setShowModal(true); }} className="ml-auto">
-              <UserIcon className="w-4 h-4 mr-2" />
-              Thêm User
+            <Button onClick={() => { setEditingUser(null); setShowModal(true); }}>
+              <Plus className="w-4 h-4 mr-2" />
+              Thêm mới
             </Button>
           </div>
 
           {isLoading ? (
             <div className="text-center py-8">Đang tải...</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left p-3">Username</th>
-                    <th className="text-left p-3">Email</th>
-                    <th className="text-left p-3">Vai trò</th>
-                    <th className="text-left p-3">Trạng thái</th>
-                    <th className="text-left p-3">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id} className="border-b hover:bg-gray-50">
-                      <td className="p-3 font-medium">{user.username}</td>
-                      <td className="p-3">{user.email}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-1 rounded-full text-xs ${getRoleColor(user.role)}`}>
-                          {getRoleLabel(user.role)}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(user.status)}`}>
-                          {getStatusLabel(user.status)}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => { setEditingUser(user); setShowModal(true); }}>
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => handleDelete(user.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-3">Username</th>
+                      <th className="text-left p-3">Email</th>
+                      <th className="text-left p-3">Vai trò</th>
+                      <th className="text-left p-3">Trạng thái</th>
+                      <th className="text-left p-3">Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {users.map((user) => (
+                      <tr key={user.id} className="border-b hover:bg-gray-50">
+                        <td className="p-3 font-medium">{user.username}</td>
+                        <td className="p-3">{user.email}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-1 rounded-full text-xs ${getRoleColor(user.role)}`}>
+                            {getRoleLabel(user.role)}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(user.status)}`}>
+                            {getStatusLabel(user.status)}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => { setEditingUser(user); setShowModal(true); }}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button size="sm" variant="danger" onClick={() => handleDelete(user.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-between items-center mt-4">
+                <span className="text-sm text-gray-600">
+                  Trang {page + 1} / {totalPages || 1}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                  >
+                    Trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    disabled={page >= totalPages - 1}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
