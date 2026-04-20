@@ -11,6 +11,7 @@ import { AttendancePage } from './pages/attendance';
 import { ReportPage } from './pages/reports';
 import { UserListPage } from './pages/users';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { AdminOnlyRoute } from './components/AdminOnlyRoute';
 
 function App() {
     return (
@@ -32,7 +33,7 @@ function App() {
                             }
                         >
                             <Route path="/dashboard" element={<Dashboard />} />
-                            <Route path="/students" element={<StudentListPage />} />
+                            <Route path="/students" element={<AdminOnlyRoute><StudentListPage /></AdminOnlyRoute>} />
                             <Route path="/classes" element={<ClassListPage />} />
                             <Route path="/glv" element={<GlvListPage />} />
                             <Route path="/attendance" element={<AttendancePage />} />

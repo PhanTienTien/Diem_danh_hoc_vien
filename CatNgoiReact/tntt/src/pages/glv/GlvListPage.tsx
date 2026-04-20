@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { glvService } from '../../services/glvService';
 import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
@@ -26,6 +26,19 @@ export const GlvListPage: React.FC = () => {
     loadGlvs();
     loadClasses();
   }, []);
+
+  // Debounced auto-search when searchTerm changes
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchTerm) {
+        handleSearch();
+      } else {
+        loadGlvs();
+      }
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm]);
 
   const loadGlvs = async () => {
     setIsLoading(true);

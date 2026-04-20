@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
@@ -28,6 +28,19 @@ export const ClassListPage: React.FC = () => {
   useEffect(() => {
     loadClasses();
   }, [page, yearFilter, gradeFilter]);
+
+  // Debounced auto-search when searchTerm changes
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchTerm) {
+        handleSearch();
+      } else {
+        loadClasses();
+      }
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm]);
 
   const loadClasses = async () => {
     setIsLoading(true);
@@ -175,14 +188,16 @@ export const ClassListPage: React.FC = () => {
                         </td>
                         <td className="p-3">
                           <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
-                              title="Thêm học sinh vào lớp"
-                            >
-                              <UserPlus className="w-4 h-4" />
-                            </Button>
+                            {!isUser && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
+                                title="Thêm học sinh vào lớp"
+                              >
+                                <UserPlus className="w-4 h-4" />
+                              </Button>
+                            )}
                             {canEdit ? (
                               <>
                                 <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
