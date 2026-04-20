@@ -35,7 +35,7 @@ export interface CreateUserRequest {
   username: string;
   email: string;
   password: string;
-  role: 'USER' | 'ADMIN' | 'GLV';
+  role: 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT';
 }
 
 export interface AuthResponse {
@@ -48,7 +48,7 @@ export interface AuthResponse {
 }
 
 // User Types
-export type UserRole = 'USER' | 'ADMIN' | 'GLV';
+export type UserRole = 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT';
 export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED';
 
 export interface User {
@@ -61,6 +61,9 @@ export interface User {
 }
 
 export interface UpdateUserRequest {
+  username?: string;
+  email?: string;
+  password?: string;
   role?: UserRole;
   status?: UserStatus;
 }

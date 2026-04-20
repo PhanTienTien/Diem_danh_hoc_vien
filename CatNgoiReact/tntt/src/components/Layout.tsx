@@ -14,26 +14,34 @@ import {
   Shield
 } from 'lucide-react';
 import { cn } from '../utils/cn';
+import { Modal } from './ui/Modal';
 
 export const Layout: React.FC = () => {
   const { user, logout, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const handleLogout = async () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
     await logout();
     navigate('/login');
+    setShowLogoutModal(false);
   };
 
   const isAdmin = user?.role === 'ADMIN';
+  const isQuanLyTNTT = user?.role === 'QUAN_LY_TNTT';
   const isUser = user?.role === 'USER';
 
-  // Menu items: Admin sees all, User sees all except Dashboard and Users (read-only access)
+  // Menu items: Admin sees all including Users, QUAN_LY_TNTT sees all except Users, User sees all except Dashboard and Users (read-only access)
   const menuItems = [
-    ...(isAdmin ? [{ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
+    ...(isAdmin || isQuanLyTNTT ? [{ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(isAdmin ? [{ path: '/users', label: 'Quản lý Người dùng', icon: Shield }] : []),
-    ...(isAdmin ? [{ path: '/students', label: 'Danh sách Học sinh', icon: Users }] : []),
+    ...(isAdmin || isQuanLyTNTT ? [{ path: '/students', label: 'Danh sách Học sinh', icon: Users }] : []),
     { path: '/classes', label: 'Danh sách Lớp học', icon: GraduationCap },
     { path: '/glv', label: 'Danh sách Giáo Lý Viên', icon: UserCheck },
     { path: '/attendance', label: 'Điểm danh', icon: Calendar },
@@ -132,6 +140,32 @@ export const Layout: React.FC = () => {
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
+
+      {/* Logout confirmation modal */}
+      <Modal
+        isOpen={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+        title="Xác nhận đăng xuất"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-700">Bạn có chắc chắn muốn đăng xuất?</p>
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => setShowLogoutModal(false)}
+              className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              onClick={confirmLogout}
+              className="px-4 py-2 text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

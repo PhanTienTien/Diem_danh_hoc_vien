@@ -98,6 +98,7 @@ export const UserListPage: React.FC = () => {
   const getRoleLabel = (role: UserRole) => {
     const labels: Record<UserRole, string> = {
       ADMIN: 'Admin',
+      QUAN_LY_TNTT: 'Quản lý TNTT',
       USER: 'User',
       GLV: 'GLV',
     };
@@ -107,6 +108,7 @@ export const UserListPage: React.FC = () => {
   const getRoleColor = (role: UserRole) => {
     const colors: Record<UserRole, string> = {
       ADMIN: 'bg-red-100 text-red-800',
+      QUAN_LY_TNTT: 'bg-purple-100 text-purple-800',
       USER: 'bg-blue-100 text-blue-800',
       GLV: 'bg-green-100 text-green-800',
     };
@@ -164,6 +166,7 @@ export const UserListPage: React.FC = () => {
             >
               <option value="ALL">Tất cả vai trò</option>
               <option value="ADMIN">Admin</option>
+              <option value="QUAN_LY_TNTT">Quản lý TNTT</option>
               <option value="USER">User</option>
               <option value="GLV">GLV</option>
             </select>
@@ -258,6 +261,8 @@ const UserForm: React.FC<{
 }> = ({ user, onSave, onCancel }) => {
   const [formData, setFormData] = useState<UpdateUserRequest | CreateUserRequest>(
     user ? {
+      username: user.username,
+      email: user.email,
       role: user.role,
       status: user.status,
     } : {
@@ -275,39 +280,37 @@ const UserForm: React.FC<{
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {!user && (
-        <>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-            <Input
-              value={'username' in formData ? formData.username : ''}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              placeholder="Nhập username"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <Input
-              type="email"
-              value={'email' in formData ? formData.email : ''}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="Nhập email"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Mật khẩu</label>
-            <Input
-              type="password"
-              value={'password' in formData ? formData.password : ''}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
-              required
-            />
-          </div>
-        </>
-      )}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
+        <Input
+          value={'username' in formData ? formData.username : ''}
+          onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+          placeholder="Nhập username"
+          required={!user}
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+        <Input
+          type="email"
+          value={'email' in formData ? formData.email : ''}
+          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+          placeholder="Nhập email"
+          required={!user}
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          {user ? 'Mật khẩu (để trống nếu không đổi)' : 'Mật khẩu'}
+        </label>
+        <Input
+          type="password"
+          value={'password' in formData ? formData.password : ''}
+          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          placeholder={user ? 'Để trống nếu không đổi mật khẩu' : 'Nhập mật khẩu (tối thiểu 6 ký tự)'}
+          required={!user}
+        />
+      </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Vai trò</label>
         <select
@@ -318,6 +321,7 @@ const UserForm: React.FC<{
         >
           <option value="">{user ? '-- Giữ nguyên --' : '-- Chọn vai trò --'}</option>
           <option value="ADMIN">Admin</option>
+          <option value="QUAN_LY_TNTT">Quản lý TNTT</option>
           <option value="USER">User</option>
           <option value="GLV">GLV</option>
         </select>

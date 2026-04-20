@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ import java.util.List;
 public class UserServiceImpl implements UserService {
     
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(UserServiceImpl.class);
     
@@ -69,6 +71,25 @@ public class UserServiceImpl implements UserService {
             User user = userRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
             
+            if (request.getUsername() != null && !request.getUsername().isEmpty()) {
+                // Check if username already exists
+                if (userRepository.existsByUsername(request.getUsername()) && 
+                    !request.getUsername().equals(user.getUsername())) {
+                    throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
+                }
+                user.setUsername(request.getUsername());
+            }
+            if (request.getEmail() != null && !request.getEmail().isEmpty()) {
+                // Check if email already exists
+                if (userRepository.existsByEmail(request.getEmail()) && 
+                    !request.getEmail().equals(user.getEmail())) {
+                    throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
+                }
+                user.setEmail(request.getEmail());
+            }
+            if (request.getPassword() != null && !request.getPassword().isEmpty()) {
+                user.setPassword(passwordEncoder.encode(request.getPassword()));
+            }
             if (request.getRole() != null) {
                 user.setRole(request.getRole());
             }

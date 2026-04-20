@@ -11,7 +11,7 @@ export const AdminOnlyRoute = ({ children }: { children: React.ReactNode }) => {
         return <Navigate to="/login" replace />;
     }
 
-    if (auth.user?.role !== 'ADMIN') {
+    if (auth.user?.role !== 'ADMIN' && auth.user?.role !== 'QUAN_LY_TNTT') {
         return <Navigate to="/attendance" replace />;
     }
 
