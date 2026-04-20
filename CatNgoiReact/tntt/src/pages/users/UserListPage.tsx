@@ -7,10 +7,11 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Ca
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Search, Edit, Trash2, User as UserIcon } from 'lucide-react';
-import type { User, UpdateUserRequest, UserRole, UserStatus } from '../../types';
+import type { User, UpdateUserRequest, CreateUserRequest, UserRole, UserStatus } from '../../types';
 
 export const UserListPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
+  const [allUsers, setAllUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
@@ -24,23 +25,42 @@ export const UserListPage: React.FC = () => {
     loadUsers();
   }, []);
 
+  useEffect(() => {
+    filterUsers();
+  }, [searchTerm, roleFilter, statusFilter, allUsers]);
+
+  const filterUsers = () => {
+    let filteredData = [...allUsers];
+    
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      filteredData = filteredData.filter(user =>
+        user.username.toLowerCase().includes(term) ||
+        user.email.toLowerCase().includes(term)
+      );
+    }
+    
+    if (roleFilter !== 'ALL') {
+      filteredData = filteredData.filter(user => user.role === roleFilter);
+    }
+    
+    if (statusFilter !== 'ALL') {
+      filteredData = filteredData.filter(user => user.status === statusFilter);
+    }
+    
+    setUsers(filteredData);
+  };
+
   const loadUsers = async () => {
     setIsLoading(true);
     try {
       const response = await userService.getAllUsers();
       if (response.success) {
-        let filteredData = response.data || [];
-        if (roleFilter !== 'ALL') {
-          filteredData = filteredData.filter(user => user.role === roleFilter);
-        }
-        if (statusFilter !== 'ALL') {
-          filteredData = filteredData.filter(user => user.status === statusFilter);
-        }
-        setUsers(filteredData);
+        setAllUsers(response.data || []);
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách user');
-      setUsers([]);
+      setAllUsers([]);
     } finally {
       setIsLoading(false);
     }
@@ -58,11 +78,14 @@ export const UserListPage: React.FC = () => {
     }
   };
 
-  const handleSave = async (data: UpdateUserRequest) => {
+  const handleSave = async (data: UpdateUserRequest | CreateUserRequest) => {
     try {
       if (editingUser) {
-        await userService.updateUser(editingUser.id, data);
+        await userService.updateUser(editingUser.id, data as UpdateUserRequest);
         showToast('success', 'Cập nhật user thành công');
+      } else {
+        await userService.createUser(data as CreateUserRequest);
+        showToast('success', 'Tạo user thành công');
       }
       setShowModal(false);
       setEditingUser(null);
@@ -127,7 +150,7 @@ export const UserListPage: React.FC = () => {
           <CardTitle>Quản Lý User</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-4 flex-wrap">
+          <div className="flex gap-4 mb-4 flex-wrap items-center">
             <Input
               placeholder="Tìm kiếm theo tên, email..."
               value={searchTerm}
@@ -157,6 +180,10 @@ export const UserListPage: React.FC = () => {
             <Button onClick={loadUsers}>
               <Search className="w-4 h-4 mr-2" />
               Tìm kiếm
+            </Button>
+            <Button onClick={() => { setEditingUser(null); setShowModal(true); }} className="ml-auto">
+              <UserIcon className="w-4 h-4 mr-2" />
+              Thêm User
             </Button>
           </div>
 
@@ -226,13 +253,18 @@ export const UserListPage: React.FC = () => {
 
 const UserForm: React.FC<{
   user?: User | null;
-  onSave: (data: UpdateUserRequest) => void;
+  onSave: (data: UpdateUserRequest | CreateUserRequest) => void;
   onCancel: () => void;
 }> = ({ user, onSave, onCancel }) => {
-  const [formData, setFormData] = useState<UpdateUserRequest>(
-    user || {
-      role: undefined,
-      status: undefined,
+  const [formData, setFormData] = useState<UpdateUserRequest | CreateUserRequest>(
+    user ? {
+      role: user.role,
+      status: user.status,
+    } : {
+      username: '',
+      email: '',
+      password: '',
+      role: 'USER' as UserRole,
     }
   );
 
@@ -243,37 +275,73 @@ const UserForm: React.FC<{
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {!user && (
+        <>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
+            <Input
+              value={'username' in formData ? formData.username : ''}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+              placeholder="Nhập username"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <Input
+              type="email"
+              value={'email' in formData ? formData.email : ''}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="Nhập email"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Mật khẩu</label>
+            <Input
+              type="password"
+              value={'password' in formData ? formData.password : ''}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
+              required
+            />
+          </div>
+        </>
+      )}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Vai trò</label>
         <select
           value={formData.role || ''}
           onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          required={!user}
         >
-          <option value="">-- Giữ nguyên --</option>
+          <option value="">{user ? '-- Giữ nguyên --' : '-- Chọn vai trò --'}</option>
           <option value="ADMIN">Admin</option>
           <option value="USER">User</option>
           <option value="GLV">GLV</option>
         </select>
       </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
-        <select
-          value={formData.status || ''}
-          onChange={(e) => setFormData({ ...formData, status: e.target.value as UserStatus })}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="">-- Giữ nguyên --</option>
-          <option value="ACTIVE">Hoạt động</option>
-          <option value="DISABLED">Vô hiệu hóa</option>
-          <option value="LOCKED">Khóa</option>
-        </select>
-      </div>
+      {user && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+          <select
+            value={(formData as UpdateUserRequest).status || ''}
+            onChange={(e) => setFormData({ ...formData, status: e.target.value as UserStatus })}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">-- Giữ nguyên --</option>
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="DISABLED">Vô hiệu hóa</option>
+            <option value="LOCKED">Khóa</option>
+          </select>
+        </div>
+      )}
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
         </Button>
-        <Button type="submit">Lưu</Button>
+        <Button type="submit">{user ? 'Cập nhật' : 'Tạo mới'}</Button>
       </div>
     </form>
   );

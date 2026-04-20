@@ -3,6 +3,7 @@ import type {
   ApiResponse,
   User,
   UpdateUserRequest,
+  CreateUserRequest,
   PageResponse,
 } from '../types';
 
@@ -12,6 +13,11 @@ export const userService = {
     size?: number;
   }): Promise<ApiResponse<User[]>> => {
     const response = await api.get<ApiResponse<User[]>>('/api/users', { params });
+    return response.data;
+  },
+
+  createUser: async (data: CreateUserRequest): Promise<ApiResponse<string>> => {
+    const response = await api.post<ApiResponse<string>>('/api/auth/create-user', data);
     return response.data;
   },
 
