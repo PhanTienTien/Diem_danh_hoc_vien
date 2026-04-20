@@ -10,8 +10,8 @@ export const userService = {
   getAllUsers: async (params?: {
     page?: number;
     size?: number;
-  }): Promise<ApiResponse<PageResponse<User>>> => {
-    const response = await api.get<ApiResponse<PageResponse<User>>>('/api/users', { params });
+  }): Promise<ApiResponse<User[]>> => {
+    const response = await api.get<ApiResponse<User[]>>('/api/users', { params });
     return response.data;
   },
 

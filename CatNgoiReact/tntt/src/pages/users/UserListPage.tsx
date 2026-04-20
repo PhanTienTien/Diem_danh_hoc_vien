@@ -29,7 +29,7 @@ export const UserListPage: React.FC = () => {
     try {
       const response = await userService.getAllUsers();
       if (response.success) {
-        let filteredData = response.data.content;
+        let filteredData = response.data || [];
         if (roleFilter !== 'ALL') {
           filteredData = filteredData.filter(user => user.role === roleFilter);
         }
@@ -40,6 +40,7 @@ export const UserListPage: React.FC = () => {
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách user');
+      setUsers([]);
     } finally {
       setIsLoading(false);
     }
