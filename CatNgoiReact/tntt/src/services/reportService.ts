@@ -1,5 +1,5 @@
 import api from './api';
-import type { ApiResponse, MonthlyReport } from '../types';
+import type { ApiResponse, MonthlyReport, StudentRanking } from '../types';
 
 export const reportService = {
   generateMonthlyReport: async (yearMonth: string, classId?: number): Promise<ApiResponse<MonthlyReport>> => {
@@ -26,6 +26,32 @@ export const reportService = {
       params,
       responseType: 'blob',
     });
+    return response.data;
+  },
+
+  getTopAttendanceStudents: async (
+    startDate: string,
+    endDate: string,
+    academicYear: string,
+    classId?: number,
+    limit: number = 10
+  ): Promise<ApiResponse<StudentRanking[]>> => {
+    const params: any = { startDate, endDate, academicYear, limit };
+    if (classId) params.classId = classId;
+    const response = await api.get<ApiResponse<StudentRanking[]>>('/api/reports/top-attendance', { params });
+    return response.data;
+  },
+
+  getLowAttendanceStudents: async (
+    startDate: string,
+    endDate: string,
+    academicYear: string,
+    classId?: number,
+    limit: number = 10
+  ): Promise<ApiResponse<StudentRanking[]>> => {
+    const params: any = { startDate, endDate, academicYear, limit };
+    if (classId) params.classId = classId;
+    const response = await api.get<ApiResponse<StudentRanking[]>>('/api/reports/low-attendance', { params });
     return response.data;
   },
 };

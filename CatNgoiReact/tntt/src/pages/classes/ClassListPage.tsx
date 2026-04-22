@@ -25,11 +25,7 @@ export const ClassListPage: React.FC = () => {
   const { canCreate, canEdit, canDelete, isUser } = usePermissions();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    loadClasses();
-  }, [page, yearFilter, gradeFilter]);
-
-  // Debounced auto-search when searchTerm changes
+  // Single effect with debounce for all data fetching
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       if (searchTerm) {
@@ -37,10 +33,10 @@ export const ClassListPage: React.FC = () => {
       } else {
         loadClasses();
       }
-    }, 500);
+    }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm]);
+  }, [searchTerm, page, yearFilter, gradeFilter]);
 
   const loadClasses = async () => {
     setIsLoading(true);

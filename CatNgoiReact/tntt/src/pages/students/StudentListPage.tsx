@@ -28,8 +28,9 @@ export const StudentListPage: React.FC = () => {
   const { canCreate, canEdit, canDelete, isUser } = usePermissions();
   const location = useLocation();
 
+  // Single effect for all data fetching to avoid double load on mount
+  const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
   useEffect(() => {
-    loadStudents();
     loadClasses();
 
     // Handle preselected class from navigation state (e.g., from ClassListPage)
@@ -40,10 +41,9 @@ export const StudentListPage: React.FC = () => {
       // Clear the state so it doesn't reopen on refresh
       window.history.replaceState({}, document.title);
     }
-  }, [page, statusFilter, location.state]);
+  }, [location.state]);
 
-  // Auto-search with debounce when searchTerm changes
-  const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  // Auto-search with debounce when searchTerm/page/statusFilter changes
   useEffect(() => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -54,7 +54,7 @@ export const StudentListPage: React.FC = () => {
       } else {
         loadStudents();
       }
-    }, 500); // 500ms debounce
+    }, 300); // 300ms debounce
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);

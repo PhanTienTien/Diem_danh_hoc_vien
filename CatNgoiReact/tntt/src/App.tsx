@@ -10,6 +10,7 @@ import { GlvListPage } from './pages/glv';
 import { AttendancePage } from './pages/attendance';
 import { ReportPage } from './pages/reports';
 import { UserListPage } from './pages/users';
+import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminOnlyRoute } from './components/AdminOnlyRoute';
 
@@ -39,6 +40,7 @@ function App() {
                             <Route path="/attendance" element={<AttendancePage />} />
                             <Route path="/reports" element={<ReportPage />} />
                             <Route path="/users" element={<UserListPage />} />
+                            <Route path="/analytics" element={<AnalyticsPage />} />
                         </Route>
 
                         {/* ===== Default Route ===== */}

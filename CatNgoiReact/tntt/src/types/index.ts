@@ -239,3 +239,51 @@ export interface MonthlyReport {
   weeklySummaries: WeeklySummary[];
   monthlySummary: MonthlySummary;
 }
+
+// Analytics Types
+export interface AttendanceRate {
+  studentId: number;
+  studentCode: string;
+  fullName: string;
+  attendanceRate: number;
+  totalSessions: number;
+  attendedSessions: number;
+  absentSessions: number;
+  lateSessions: number;
+  excusedSessions: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface ClassAttendanceSummary {
+  classId: number;
+  className: string;
+  academicYear: string;
+  gradeLevel: number;
+  averageAttendanceRate: number;
+  totalStudents: number;
+  startDate: string;
+  endDate: string;
+  studentSummaries: StudentAttendanceSummary[];
+}
+
+export interface StudentAttendanceSummary {
+  studentId: number;
+  studentCode: string;
+  fullName: string;
+  attendanceRate: number;
+  attendedSessions: number;
+  totalSessions: number;
+}
+
+export interface StudentRanking {
+  studentId: number;
+  studentCode: string;
+  fullName: string;
+  className: string;
+  academicYear: string;
+  attendanceRate: number;
+  attendedSessions: number;
+  totalSessions: number;
+  rank: number;
+}

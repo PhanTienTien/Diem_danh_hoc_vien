@@ -1,0 +1,301 @@
+import { useState, useEffect } from 'react';
+import { reportService } from '../../services/reportService';
+import { studentService } from '../../services/studentService';
+import { classService } from '../../services/classService';
+import type { StudentRanking, AttendanceRate, ClassAttendanceSummary, Class } from '../../types';
+import { Calendar, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
+
+const AnalyticsPage = () => {
+  const [startDate, setStartDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+  });
+  const [academicYear, setAcademicYear] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${now.getFullYear() + 1}`;
+  });
+  const [selectedClassId, setSelectedClassId] = useState<number | undefined>();
+  const [classes, setClasses] = useState<Class[]>([]);
+  
+  const [topStudents, setTopStudents] = useState<StudentRanking[]>([]);
+  const [lowStudents, setLowStudents] = useState<StudentRanking[]>([]);
+  const [classSummary, setClassSummary] = useState<ClassAttendanceSummary | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    loadClasses();
+  }, []);
+
+  useEffect(() => {
+    loadAnalyticsData();
+  }, [startDate, endDate, academicYear, selectedClassId]);
+
+  const loadClasses = async () => {
+    try {
+      const response = await classService.getAllClasses({ size: 100 });
+      if (response.success) {
+        setClasses(response.data.content);
+      }
+    } catch (error) {
+      console.error('Error loading classes:', error);
+    }
+  };
+
+  const loadAnalyticsData = async () => {
+    setLoading(true);
+    try {
+      const [topRes, lowRes] = await Promise.all([
+        reportService.getTopAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
+        reportService.getLowAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
+      ]);
+      
+      if (topRes.success) setTopStudents(topRes.data);
+      if (lowRes.success) setLowStudents(lowRes.data);
+      
+      if (selectedClassId) {
+        const classRes = await classService.getClassAttendanceSummary(selectedClassId, startDate, endDate);
+        if (classRes.success) setClassSummary(classRes.data);
+      } else {
+        setClassSummary(null);
+      }
+    } catch (error) {
+      console.error('Error loading analytics:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getAttendanceRateColor = (rate: number | null | undefined) => {
+    if (!rate) return 'text-gray-600';
+    if (rate >= 90) return 'text-green-600';
+    if (rate >= 70) return 'text-yellow-600';
+    return 'text-red-600';
+  };
+
+  const getAttendanceRateBg = (rate: number | null | undefined) => {
+    if (!rate) return 'bg-gray-100';
+    if (rate >= 90) return 'bg-green-100';
+    if (rate >= 70) return 'bg-yellow-100';
+    return 'bg-red-100';
+  };
+
+  return (
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Phân Tích Điểm Danh</h1>
+        <p className="text-gray-600">Thống kê và phân tích chuyên cần học sinh</p>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white rounded-lg shadow p-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Từ ngày</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Đến ngày</label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Năm học</label>
+            <input
+              type="text"
+              value={academicYear}
+              onChange={(e) => setAcademicYear(e.target.value)}
+              placeholder="2024-2025"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Lớp (tùy chọn)</label>
+            <select
+              value={selectedClassId || ''}
+              onChange={(e) => setSelectedClassId(e.target.value ? Number(e.target.value) : undefined)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">-- Chọn lớp --</option>
+              {classes.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.className} ({cls.academicYear})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center items-center h-64">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Class Summary */}
+          {classSummary && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <BarChart3 className="w-6 h-6 text-blue-600" />
+                <h2 className="text-xl font-semibold">Tổng Kết Lớp: {classSummary.className}</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div className="bg-blue-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-600">Tỷ lệ đi học trung bình</p>
+                  <p className={`text-2xl font-bold ${getAttendanceRateColor(classSummary.averageAttendanceRate)}`}>
+                    {(classSummary.averageAttendanceRate ?? 0).toFixed(1)}%
+                  </p>
+                </div>
+                <div className="bg-green-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-600">Tổng số học sinh</p>
+                  <p className="text-2xl font-bold text-green-600">{classSummary.totalStudents}</p>
+                </div>
+                <div className="bg-purple-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-600">Khối</p>
+                  <p className="text-2xl font-bold text-purple-600">{classSummary.gradeLevel}</p>
+                </div>
+                <div className="bg-orange-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-600">Năm học</p>
+                  <p className="text-2xl font-bold text-orange-600">{classSummary.academicYear}</p>
+                </div>
+              </div>
+              
+              <h3 className="font-semibold mb-3">Chi tiết từng học sinh</h3>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mã HV</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Họ tên</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tổng buổi</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {classSummary.studentSummaries.map((student) => (
+                      <tr key={student.studentId}>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.studentCode}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.fullName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.totalSessions}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.attendedSessions}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`px-2 py-1 text-sm font-medium rounded-full ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                            {(student.attendanceRate ?? 0).toFixed(1)}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Top Attendance Students */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="w-6 h-6 text-green-600" />
+              <h2 className="text-xl font-semibold">Top Đi Học Nhiều Nhất</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hạng</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mã HV</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Họ tên</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {topStudents.map((student) => (
+                    <tr key={student.studentId}>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-green-100 text-green-800 font-bold">
+                          {student.rank}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.studentCode}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.fullName}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.className}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`px-2 py-1 text-sm font-medium rounded-full ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                          {(student.attendanceRate ?? 0).toFixed(1)}%
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                        {student.attendedSessions}/{student.totalSessions}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Low Attendance Students */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingDown className="w-6 h-6 text-red-600" />
+              <h2 className="text-xl font-semibold">Cần Cải Thiện Chuyên Cần</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hạng</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mã HV</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Họ tên</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {lowStudents.map((student) => (
+                    <tr key={student.studentId}>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-800 font-bold">
+                          {student.rank}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.studentCode}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.fullName}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.className}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`px-2 py-1 text-sm font-medium rounded-full ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                          {(student.attendanceRate ?? 0).toFixed(1)}%
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                        {student.attendedSessions}/{student.totalSessions}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AnalyticsPage;

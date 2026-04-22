@@ -4,12 +4,20 @@ import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.util.ValidatorUtil;
+import com.tientien.tntt.dto.AttendanceRateDTO;
+import com.tientien.tntt.dto.ClassAttendanceSummaryDTO;
 import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
+import com.tientien.tntt.entity.Attendance;
+import com.tientien.tntt.entity.Attendance.AttendanceStatus;
 import com.tientien.tntt.entity.Class;
+import com.tientien.tntt.entity.Enrollment;
 import com.tientien.tntt.entity.GLV;
+import com.tientien.tntt.entity.Student;
+import com.tientien.tntt.repository.AttendanceRepository;
 import com.tientien.tntt.repository.ClassRepository;
+import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.GLVRepository;
 import com.tientien.tntt.service.ClassService;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +28,19 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class ClassServiceImpl implements ClassService {
 
     private final ClassRepository classRepository;
     private final GLVRepository glvRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final AttendanceRepository attendanceRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassServiceImpl.class);
@@ -207,5 +222,77 @@ public class ClassServiceImpl implements ClassService {
                 .leaderGlvId(classEntity.getLeaderGlvId())
                 .leaderGlv(leaderGlv)
                 .build();
+    }
+    
+    @Override
+    public ResponseEntity<ApiResponse<ClassAttendanceSummaryDTO>> getClassAttendanceSummary(Long id, LocalDate startDate, LocalDate endDate) {
+        try {
+            Class classEntity = classRepository.findById(id)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            
+            // Default to current month if dates not provided
+            if (startDate == null) {
+                startDate = LocalDate.now().withDayOfMonth(1);
+            }
+            if (endDate == null) {
+                endDate = LocalDate.now().withDayOfMonth(LocalDate.now().lengthOfMonth());
+            }
+            
+            // Get all students in the class for the academic year
+            List<Enrollment> enrollments = enrollmentRepository.findByClassEntityIdAndAcademicYear(id, classEntity.getAcademicYear());
+            List<Student> students = enrollments.stream()
+                    .map(Enrollment::getStudent)
+                    .filter(student -> !student.getIsDeleted())
+                    .collect(Collectors.toList());
+            
+            // Calculate attendance summary for each student
+            List<ClassAttendanceSummaryDTO.StudentAttendanceSummary> studentSummaries = new ArrayList<>();
+            double totalAttendanceRate = 0.0;
+            
+            for (Student student : students) {
+                long totalSessions = attendanceRepository.countTotalSessions(student.getId(), startDate, endDate);
+                long attendedSessions = attendanceRepository.countAttendedSessions(student.getId(), startDate, endDate);
+                double attendanceRate = totalSessions > 0 ? (attendedSessions * 100.0 / totalSessions) : 0.0;
+                totalAttendanceRate += attendanceRate;
+                
+                ClassAttendanceSummaryDTO.StudentAttendanceSummary summary = 
+                    ClassAttendanceSummaryDTO.StudentAttendanceSummary.builder()
+                        .studentId(student.getId())
+                        .studentCode(student.getStudentCode())
+                        .fullName(student.getFullName())
+                        .attendanceRate(Math.round(attendanceRate * 10.0) / 10.0)
+                        .attendedSessions(attendedSessions)
+                        .totalSessions(totalSessions)
+                        .build();
+                
+                studentSummaries.add(summary);
+            }
+            
+            // Calculate average attendance rate for the class
+            double averageAttendanceRate = students.size() > 0 ? totalAttendanceRate / students.size() : 0.0;
+            
+            ClassAttendanceSummaryDTO dto = ClassAttendanceSummaryDTO.builder()
+                    .classId(classEntity.getId())
+                    .className(classEntity.getClassName())
+                    .academicYear(classEntity.getAcademicYear())
+                    .gradeLevel(classEntity.getGradeLevel())
+                    .averageAttendanceRate(Math.round(averageAttendanceRate * 10.0) / 10.0)
+                    .totalStudents((long) students.size())
+                    .startDate(startDate)
+                    .endDate(endDate)
+                    .studentSummaries(studentSummaries)
+                    .build();
+            
+            return ResponseEntity.ok(ApiResponse.success(dto));
+            
+        } catch (BusinessException e) {
+            log.error("Business error while fetching class attendance summary: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Error while fetching class attendance summary: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch class attendance summary"));
+        }
     }
 }

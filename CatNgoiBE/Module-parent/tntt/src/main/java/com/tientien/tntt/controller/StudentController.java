@@ -2,6 +2,7 @@ package com.tientien.tntt.controller;
 
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.enums.StudentStatus;
+import com.tientien.tntt.dto.AttendanceRateDTO;
 import com.tientien.tntt.dto.CreateStudentRequest;
 import com.tientien.tntt.dto.StudentDTO;
 import com.tientien.tntt.dto.UpdateStudentRequest;
@@ -13,9 +14,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @Slf4j
 @RestController
@@ -80,6 +84,14 @@ public class StudentController {
             @PathVariable Long classId,
             @RequestParam(required = false) String academicYear) {
         return studentService.getStudentsByClass(classId, academicYear);
+    }
+    
+    @GetMapping("/{id}/attendance-rate")
+    public ResponseEntity<ApiResponse<AttendanceRateDTO>> getStudentAttendanceRate(
+            @PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return studentService.getStudentAttendanceRate(id, startDate, endDate);
     }
     
     private String getCurrentUsername() {

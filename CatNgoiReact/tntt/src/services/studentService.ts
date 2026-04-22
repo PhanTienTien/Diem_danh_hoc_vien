@@ -5,6 +5,7 @@ import type {
   CreateStudentRequest,
   UpdateStudentRequest,
   PageResponse,
+  AttendanceRate,
 } from '../types';
 
 export const studentService = {
@@ -55,6 +56,18 @@ export const studentService = {
   getStudentsByClass: async (classId: number, academicYear?: string): Promise<ApiResponse<Student[]>> => {
     const params = academicYear ? { academicYear } : undefined;
     const response = await api.get<ApiResponse<Student[]>>(`/api/students/class/${classId}`, { params });
+    return response.data;
+  },
+
+  getStudentAttendanceRate: async (
+    id: number,
+    startDate?: string,
+    endDate?: string
+  ): Promise<ApiResponse<AttendanceRate>> => {
+    const params: any = {};
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    const response = await api.get<ApiResponse<AttendanceRate>>(`/api/students/${id}/attendance-rate`, { params });
     return response.data;
   },
 };

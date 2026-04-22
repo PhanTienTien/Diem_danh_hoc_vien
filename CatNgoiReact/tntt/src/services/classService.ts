@@ -5,6 +5,7 @@ import type {
   CreateClassRequest,
   GLV,
   PageResponse,
+  ClassAttendanceSummary,
 } from '../types';
 
 export const classService = {
@@ -56,6 +57,18 @@ export const classService = {
 
   getClassLeader: async (id: number): Promise<ApiResponse<GLV>> => {
     const response = await api.get<ApiResponse<GLV>>(`/api/classes/${id}/leader`);
+    return response.data;
+  },
+
+  getClassAttendanceSummary: async (
+    id: number,
+    startDate?: string,
+    endDate?: string
+  ): Promise<ApiResponse<ClassAttendanceSummary>> => {
+    const params: any = {};
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    const response = await api.get<ApiResponse<ClassAttendanceSummary>>(`/api/classes/${id}/attendance-summary`, { params });
     return response.data;
   },
 };

@@ -523,4 +523,48 @@ public class ReportServiceImpl implements ReportService {
             return ResponseEntity.internalServerError().build();
         }
     }
+
+    @Override
+    public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getTopAttendanceStudents(
+            LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
+        try {
+            org.springframework.data.domain.Pageable pageable = 
+                org.springframework.data.domain.PageRequest.of(0, limit);
+            
+            List<StudentRankingDTO> topStudents = attendanceRepository
+                .findTopAttendanceStudents(startDate, endDate, academicYear, classId, pageable);
+            
+            // Add rank
+            for (int i = 0; i < topStudents.size(); i++) {
+                topStudents.get(i).setRank(i + 1);
+            }
+            
+            return ResponseEntity.ok(ApiResponse.success(topStudents));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("ERROR", "Failed to get top attendance students: " + e.getMessage()));
+        }
+    }
+
+    @Override
+    public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getLowAttendanceStudents(
+            LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
+        try {
+            org.springframework.data.domain.Pageable pageable = 
+                org.springframework.data.domain.PageRequest.of(0, limit);
+            
+            List<StudentRankingDTO> lowStudents = attendanceRepository
+                .findLowAttendanceStudents(startDate, endDate, academicYear, classId, pageable);
+            
+            // Add rank
+            for (int i = 0; i < lowStudents.size(); i++) {
+                lowStudents.get(i).setRank(i + 1);
+            }
+            
+            return ResponseEntity.ok(ApiResponse.success(lowStudents));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("ERROR", "Failed to get low attendance students: " + e.getMessage()));
+        }
+    }
 }

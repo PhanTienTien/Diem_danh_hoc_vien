@@ -1,6 +1,7 @@
 package com.tientien.tntt.service;
 
 import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.ClassAttendanceSummaryDTO;
 import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
@@ -8,6 +9,8 @@ import com.tientien.tntt.entity.Class;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+
+import java.time.LocalDate;
 
 public interface ClassService {
     
@@ -20,4 +23,6 @@ public interface ClassService {
     ResponseEntity<ApiResponse<ClassDTO>> getClassById(Long id);
 
     ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable);
+    
+    ResponseEntity<ApiResponse<ClassAttendanceSummaryDTO>> getClassAttendanceSummary(Long id, LocalDate startDate, LocalDate endDate);
 }

@@ -11,7 +11,8 @@ import {
   Menu,
   X,
   Eye,
-  Shield
+  Shield,
+  BarChart3
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { Modal } from './ui/Modal';
@@ -45,6 +46,7 @@ export const Layout: React.FC = () => {
     { path: '/classes', label: 'Danh sách Lớp học', icon: GraduationCap },
     { path: '/glv', label: 'Danh sách Giáo Lý Viên', icon: UserCheck },
     { path: '/attendance', label: 'Điểm danh', icon: Calendar },
+    { path: '/analytics', label: 'Phân tích Điểm danh', icon: BarChart3 },
   ];
 
   if (!isAuthenticated) {

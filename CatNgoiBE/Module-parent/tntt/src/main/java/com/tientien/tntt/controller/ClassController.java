@@ -1,6 +1,7 @@
 package com.tientien.tntt.controller;
 
 import com.tientien.common.response.ApiResponse;
+import com.tientien.tntt.dto.ClassAttendanceSummaryDTO;
 import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
@@ -13,10 +14,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -94,6 +97,14 @@ public class ClassController {
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return classService.searchClasses(academicYear, gradeLevel, keyword, pageable);
+    }
+    
+    @GetMapping("/{id}/attendance-summary")
+    public ResponseEntity<ApiResponse<ClassAttendanceSummaryDTO>> getClassAttendanceSummary(
+            @PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return classService.getClassAttendanceSummary(id, startDate, endDate);
     }
     
     private String getCurrentUsername() {

@@ -24,20 +24,17 @@ export const GlvListPage: React.FC = () => {
     const {showToast} = useToast();
     const {canCreate, canEdit, canDelete, hasLeadershipPosition} = usePermissions();
 
+    // Single effect with debounce for all data fetching
     useEffect(() => {
-        loadGlvs();
         loadClasses();
-    }, [page, positionFilter]);
 
-    // Debounced auto-search when searchTerm changes
-    useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
             if (searchTerm) {
                 handleSearch();
             } else {
                 loadGlvs();
             }
-        }, 500);
+        }, 300);
 
         return () => clearTimeout(delayDebounceFn);
     }, [searchTerm, page, positionFilter]);

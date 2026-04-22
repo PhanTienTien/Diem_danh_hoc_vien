@@ -5,12 +5,16 @@ import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
 import com.tientien.common.response.ApiResponse;
 import com.tientien.common.util.ValidatorUtil;
+import com.tientien.tntt.dto.AttendanceRateDTO;
 import com.tientien.tntt.dto.CreateStudentRequest;
 import com.tientien.tntt.dto.StudentDTO;
 import com.tientien.tntt.dto.UpdateStudentRequest;
+import com.tientien.tntt.entity.Attendance;
+import com.tientien.tntt.entity.Attendance.AttendanceStatus;
 import com.tientien.tntt.entity.Class;
 import com.tientien.tntt.entity.Enrollment;
 import com.tientien.tntt.entity.Student;
+import com.tientien.tntt.repository.AttendanceRepository;
 import com.tientien.tntt.repository.ClassRepository;
 import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.StudentRepository;
@@ -36,6 +40,7 @@ public class StudentServiceImpl implements StudentService {
     private final StudentRepository studentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final ClassRepository classRepository;
+    private final AttendanceRepository attendanceRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(StudentServiceImpl.class);
@@ -381,5 +386,54 @@ public class StudentServiceImpl implements StudentService {
                 .joinDate(student.getJoinDate())
                 .classInfo(classInfo)
                 .build();
+    }
+    
+    @Override
+    public ResponseEntity<ApiResponse<AttendanceRateDTO>> getStudentAttendanceRate(Long id, LocalDate startDate, LocalDate endDate) {
+        try {
+            Student student = studentRepository.findById(id)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+            
+            // Default to current month if dates not provided
+            if (startDate == null) {
+                startDate = LocalDate.now().withDayOfMonth(1);
+            }
+            if (endDate == null) {
+                endDate = LocalDate.now().withDayOfMonth(LocalDate.now().lengthOfMonth());
+            }
+            
+            long totalSessions = attendanceRepository.countTotalSessions(id, startDate, endDate);
+            long attendedSessions = attendanceRepository.countAttendedSessions(id, startDate, endDate);
+            long absentSessions = attendanceRepository.countAttendanceByStatus(id, AttendanceStatus.ABSENT, startDate, endDate);
+            long lateSessions = attendanceRepository.countAttendanceByStatus(id, AttendanceStatus.LATE, startDate, endDate);
+            long excusedSessions = attendanceRepository.countAttendanceByStatus(id, AttendanceStatus.EXCUSED, startDate, endDate);
+            
+            double attendanceRate = totalSessions > 0 ? (attendedSessions * 100.0 / totalSessions) : 0.0;
+            
+            AttendanceRateDTO dto = AttendanceRateDTO.builder()
+                    .studentId(student.getId())
+                    .studentCode(student.getStudentCode())
+                    .fullName(student.getFullName())
+                    .attendanceRate(Math.round(attendanceRate * 10.0) / 10.0)
+                    .totalSessions(totalSessions)
+                    .attendedSessions(attendedSessions)
+                    .absentSessions(absentSessions)
+                    .lateSessions(lateSessions)
+                    .excusedSessions(excusedSessions)
+                    .startDate(startDate)
+                    .endDate(endDate)
+                    .build();
+            
+            return ResponseEntity.ok(ApiResponse.success(dto));
+            
+        } catch (BusinessException e) {
+            log.error("Business error while fetching attendance rate: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Error while fetching attendance rate: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch attendance rate"));
+        }
     }
 }
