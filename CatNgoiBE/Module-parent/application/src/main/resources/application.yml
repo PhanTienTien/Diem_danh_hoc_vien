@@ -4,13 +4,13 @@ server:
 spring:
   application:
     name: tntt-management-system
-  
+
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/cat_ngoi}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:Tien@260704}
     driver-class-name: com.mysql.cj.jdbc.Driver
-      
+
   jpa:
     database-platform: org.hibernate.dialect.MySQLDialect
     hibernate:
@@ -19,6 +19,11 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
+    serialization:
+      write-dates-as-timestamps: false
         
   data:
     redis:

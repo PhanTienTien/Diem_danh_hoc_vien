@@ -1,5 +1,6 @@
 package com.tientien.tntt.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tientien.core.base.BaseEntity;
 import jakarta.persistence.*;
@@ -35,6 +36,7 @@ public class Attendance extends BaseEntity {
     private AttendanceStatus status;
     
     @Column(name = "check_in_time")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Ho_Chi_Minh")
     private LocalDateTime checkInTime;
     
     @Column(name = "notes")

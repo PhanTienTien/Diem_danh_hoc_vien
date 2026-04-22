@@ -45,7 +45,7 @@ public class AttendanceController {
     @PostMapping("/qr")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQr(@RequestBody QrAttendanceRequest request) {
-        return attendanceService.recordAttendanceByQrCode(request.getQrCode(), request.getClassId(), getCurrentUsername());
+        return attendanceService.recordAttendanceByQrCode(request.getQrCode(), request.getClassId(), getCurrentUsername(), request.getCheckInTime());
     }
     
     @GetMapping("/student/{studentId}")

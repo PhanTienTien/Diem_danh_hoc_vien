@@ -1,7 +1,10 @@
 package com.tientien.tntt.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+
+import java.time.LocalDateTime;
 
 @Data
 public class QrAttendanceRequest {
@@ -10,6 +13,9 @@ public class QrAttendanceRequest {
     private String qrCode;
 
     private Long classId;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime checkInTime;
 
     // Manual getters and setters to bypass Lombok issues
     public String getQrCode() {
@@ -26,5 +32,13 @@ public class QrAttendanceRequest {
 
     public void setClassId(Long classId) {
         this.classId = classId;
+    }
+
+    public LocalDateTime getCheckInTime() {
+        return checkInTime;
+    }
+
+    public void setCheckInTime(LocalDateTime checkInTime) {
+        this.checkInTime = checkInTime;
     }
 }

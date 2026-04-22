@@ -362,9 +362,21 @@ export const AttendancePage: React.FC = () => {
         }
 
         try {
+            // Send current time from client to ensure accurate check-in time
+            const now = new Date();
+            // Format: yyyy-MM-dd'T'HH:mm:ss (local time)
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const checkInTime = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+
             const response = await attendanceService.recordAttendanceByQr({
                 qrCode: qrInput,
-                classId: typeof selectedClass === 'number' ? selectedClass : undefined
+                classId: typeof selectedClass === 'number' ? selectedClass : undefined,
+                checkInTime
             });
             if (response.success) {
                 const student = response.data.student;

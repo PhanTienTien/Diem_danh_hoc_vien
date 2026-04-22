@@ -19,13 +19,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface AttendanceService {
 
     ResponseEntity<ApiResponse<Attendance>> recordAttendance(Long studentId, AttendanceStatus status, String notes, String recordedBy);
 
-    ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, Long classId, String recordedBy);
+    ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, Long classId, String recordedBy, LocalDateTime clientCheckInTime);
 
     ResponseEntity<ApiResponse<List<Attendance>>> getAttendanceByStudent(Long studentId, LocalDate startDate, LocalDate endDate, Pageable pageable);
 

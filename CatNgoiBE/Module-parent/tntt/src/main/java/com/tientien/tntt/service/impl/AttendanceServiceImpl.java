@@ -167,7 +167,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     
     @Override
     @Transactional
-    public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, Long classId, String recordedBy) {
+    public ResponseEntity<ApiResponse<Attendance>> recordAttendanceByQrCode(String qrCode, Long classId, String recordedBy, LocalDateTime clientCheckInTime) {
         final Student student = studentRepository.findByQrCode(qrCode)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QR_CODE_INVALID));
 
@@ -186,7 +186,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         final LocalDate today = LocalDate.now();
-        final LocalDateTime checkInTime = LocalDateTime.now();
+        // Use client-provided time if available, otherwise use server time
+        final LocalDateTime checkInTime = (clientCheckInTime != null) ? clientCheckInTime : LocalDateTime.now();
+        log.info("QR check-in time: {} (from client: {})", checkInTime, clientCheckInTime != null ? "yes" : "no");
         try {
             return attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today)
                     .map(existing -> {

@@ -183,6 +183,7 @@ export interface CreateAttendanceRequest {
 export interface QrAttendanceRequest {
   qrCode: string;
   classId?: number;
+  checkInTime?: string;
 }
 
 // Pagination Types
