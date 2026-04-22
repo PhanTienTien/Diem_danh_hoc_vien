@@ -16,6 +16,7 @@ import com.tientien.tntt.repository.ClassRepository;
 import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.StudentRepository;
 import com.tientien.tntt.service.AttendanceService;
+import com.tientien.tntt.service.AttendanceWarningService;
 import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final EnrollmentRepository enrollmentRepository;
     private final ClassRepository classRepository;
     private final ClassAttendanceSummaryRepository summaryRepository;
+    private final AttendanceWarningService warningService;
 
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AttendanceServiceImpl.class);
@@ -138,6 +140,16 @@ public class AttendanceServiceImpl implements AttendanceService {
             }
 
             Attendance savedAttendance = attendanceRepository.save(attendance);
+
+            // Kiểm tra và tạo cảnh báo nếu học sinh nghỉ học
+            if (savedAttendance.getStatus() == AttendanceStatus.ABSENT) {
+                try {
+                    warningService.checkAndCreateWarning(studentId, recordedBy);
+                } catch (Exception warnEx) {
+                    log.warn("Failed to check/create warning for student {}: {}", studentId, warnEx.getMessage());
+                    // Không throw exception để không ảnh hưởng đến việc ghi nhận điểm danh
+                }
+            }
 
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Attendance recorded successfully", savedAttendance));

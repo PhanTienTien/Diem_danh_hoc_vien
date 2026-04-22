@@ -68,7 +68,13 @@ public enum ErrorCode {
     ATTENDANCE_DATE_INVALID(5207, "Invalid attendance date"),
     ATTENDANCE_FUTURE_DATE(5208, "Cannot record attendance for future date"),
     INVALID_DATE_RANGE(5209, "Invalid date range"),
-    
+
+    // Attendance Warning errors
+    WARNING_NOT_FOUND(5401, "Attendance warning not found"),
+    WARNING_ALREADY_EXISTS(5402, "Attendance warning already exists for today"),
+    WARNING_CREATE_FAILED(5403, "Failed to create attendance warning"),
+    WARNING_ACKNOWLEDGE_FAILED(5404, "Failed to acknowledge warning"),
+
     // GLV errors
     GLV_NOT_FOUND(5301, "GLV not found"),
     GLV_ALREADY_EXISTS(5302, "GLV already exists"),

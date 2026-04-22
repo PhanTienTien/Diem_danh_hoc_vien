@@ -5,13 +5,14 @@ import { glvService } from '../services/glvService';
 import { attendanceService } from '../services/attendanceService';
 import { reportService } from '../services/reportService';
 import { attendanceConfigService, type AttendanceConfig } from '../services/attendanceConfigService';
+import { attendanceWarningService } from '../services/attendanceWarningService';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { usePermissions } from '../hooks/usePermissions';
-import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock } from 'lucide-react';
-import type { Student, Class, GLV } from '../types';
+import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import type { Student, Class, GLV, AttendanceWarningDTO, WarningStatsDTO, WarningLevel } from '../types';
 
 const DAYS_OF_WEEK = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
@@ -29,12 +30,15 @@ export const Dashboard: React.FC = () => {
   const [unmarkedClasses, setUnmarkedClasses] = useState<Class[]>([]);
   const [showAttendanceWarning, setShowAttendanceWarning] = useState(false);
   const [attendanceConfig, setAttendanceConfig] = useState<AttendanceConfig | null>(null);
+  const [unacknowledgedWarnings, setUnacknowledgedWarnings] = useState<AttendanceWarningDTO[]>([]);
+  const [warningStats, setWarningStats] = useState<WarningStatsDTO | null>(null);
   const { showToast } = useToast();
   const { isAdmin, isAdminOrQuanLy } = usePermissions();
 
   useEffect(() => {
     loadDashboardData();
     loadAttendanceConfig();
+    loadWarningData();
   }, []);
 
   useEffect(() => {
@@ -113,6 +117,59 @@ export const Dashboard: React.FC = () => {
       } catch (error) {
         console.error('Error loading unmarked classes:', error);
       }
+    }
+  };
+
+  const loadWarningData = async () => {
+    try {
+      const [warningsRes, statsRes] = await Promise.all([
+        attendanceWarningService.getUnacknowledgedWarnings(),
+        attendanceWarningService.getWarningStats(),
+      ]);
+
+      if (warningsRes.success) {
+        setUnacknowledgedWarnings(warningsRes.data);
+      }
+      if (statsRes.success) {
+        setWarningStats(statsRes.data);
+      }
+    } catch (error) {
+      console.error('Error loading warning data:', error);
+    }
+  };
+
+  const handleAcknowledgeWarning = async (warningId: number) => {
+    try {
+      const response = await attendanceWarningService.acknowledgeWarning(warningId);
+      if (response.success) {
+        showToast('success', 'Đã xác nhận cảnh báo');
+        loadWarningData();
+      }
+    } catch (error) {
+      console.error('Error acknowledging warning:', error);
+      showToast('error', 'Lỗi khi xác nhận cảnh báo');
+    }
+  };
+
+  const getWarningLevelColor = (level: WarningLevel) => {
+    switch (level) {
+      case 'WARNING':
+        return 'bg-yellow-100 text-yellow-700 border-yellow-300';
+      case 'CRITICAL':
+        return 'bg-red-100 text-red-700 border-red-300';
+      default:
+        return 'bg-gray-100 text-gray-700 border-gray-300';
+    }
+  };
+
+  const getWarningLevelLabel = (level: WarningLevel) => {
+    switch (level) {
+      case 'WARNING':
+        return 'Cảnh báo';
+      case 'CRITICAL':
+        return 'Nghiêm trọng';
+      default:
+        return level;
     }
   };
 
@@ -239,6 +296,88 @@ export const Dashboard: React.FC = () => {
                   )}
                 </div>
               ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isAdminOrQuanLy && unacknowledgedWarnings.length > 0 && (
+        <Card className="mb-6 border-orange-300 bg-orange-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-orange-700">
+              <AlertTriangle className="w-5 h-5" />
+              Cảnh báo điểm danh học sinh ({unacknowledgedWarnings.length} chưa xác nhận)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {unacknowledgedWarnings.slice(0, 5).map((warning) => (
+                <div
+                  key={warning.id}
+                  className="flex items-start justify-between p-3 bg-white rounded-lg border border-orange-200"
+                >
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-gray-900">{warning.studentName}</span>
+                      <span className="text-sm text-gray-500">({warning.studentCode})</span>
+                      <span
+                        className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
+                      >
+                        {getWarningLevelLabel(warning.level)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
+                    <p className="text-xs text-gray-400">
+                      Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAcknowledgeWarning(warning.id)}
+                    className="ml-3"
+                  >
+                    <CheckCircle2 className="w-4 h-4 mr-1" />
+                    Xác nhận
+                  </Button>
+                </div>
+              ))}
+              {unacknowledgedWarnings.length > 5 && (
+                <div className="text-center text-sm text-gray-500">
+                  Và {unacknowledgedWarnings.length - 5} cảnh báo khác...
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {warningStats && isAdminOrQuanLy && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5" />
+              Thống kê cảnh báo
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm text-gray-600 mb-1">Tổng cảnh báo</p>
+                <p className="text-2xl font-bold text-blue-700">{warningStats.totalWarnings}</p>
+              </div>
+              <div className="p-4 bg-red-50 rounded-lg">
+                <p className="text-sm text-gray-600 mb-1">Chưa xác nhận</p>
+                <p className="text-2xl font-bold text-red-700">{warningStats.unacknowledgedWarnings}</p>
+              </div>
+              <div className="p-4 bg-yellow-50 rounded-lg">
+                <p className="text-sm text-gray-600 mb-1">Cảnh báo</p>
+                <p className="text-2xl font-bold text-yellow-700">{warningStats.warningCount}</p>
+              </div>
+              <div className="p-4 bg-orange-50 rounded-lg">
+                <p className="text-sm text-gray-600 mb-1">Nghiêm trọng</p>
+                <p className="text-2xl font-bold text-orange-700">{warningStats.criticalCount}</p>
+              </div>
             </div>
           </CardContent>
         </Card>

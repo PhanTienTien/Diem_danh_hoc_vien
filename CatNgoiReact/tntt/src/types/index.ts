@@ -287,3 +287,49 @@ export interface StudentRanking {
   totalSessions: number;
   rank: number;
 }
+
+// Attendance Warning Types
+export type WarningLevel = 'WARNING' | 'CRITICAL';
+
+export interface AttendanceWarning {
+  id: number;
+  studentId: number;
+  student: {
+    id: number;
+    studentCode: string;
+    christianName?: string;
+    fullName: string;
+  };
+  level: WarningLevel;
+  reason: string;
+  warningDate: string;
+  acknowledged: boolean;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  notes?: string;
+}
+
+export interface AttendanceWarningDTO {
+  id: number;
+  studentId: number;
+  studentCode: string;
+  studentName: string;
+  level: WarningLevel;
+  reason: string;
+  warningDate: string;
+  acknowledged: boolean;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  notes?: string;
+}
+
+export interface WarningStatsDTO {
+  totalWarnings: number;
+  unacknowledgedWarnings: number;
+  warningCount: number;
+  criticalCount: number;
+}
+
+export interface AcknowledgeWarningRequest {
+  notes?: string;
+}
