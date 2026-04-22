@@ -16,6 +16,7 @@ import com.tientien.tntt.entity.Enrollment;
 import com.tientien.tntt.entity.GLV;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.repository.AttendanceRepository;
+import com.tientien.tntt.repository.ClassAttendanceSummaryRepository;
 import com.tientien.tntt.repository.ClassRepository;
 import com.tientien.tntt.repository.EnrollmentRepository;
 import com.tientien.tntt.repository.GLVRepository;
@@ -41,6 +42,7 @@ public class ClassServiceImpl implements ClassService {
     private final GLVRepository glvRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final AttendanceRepository attendanceRepository;
+    private final ClassAttendanceSummaryRepository summaryRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassServiceImpl.class);
@@ -293,6 +295,35 @@ public class ClassServiceImpl implements ClassService {
             log.error("Error while fetching class attendance summary: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch class attendance summary"));
+        }
+    }
+
+    @Override
+    public ResponseEntity<ApiResponse<List<ClassDTO>>> getClassesWithoutAttendanceForToday() {
+        try {
+            LocalDate today = LocalDate.now();
+
+            // Get all classes
+            List<Class> allClasses = classRepository.findAll();
+
+            // Filter classes that don't have attendance summary for today
+            List<ClassDTO> classesWithoutAttendance = allClasses.stream()
+                    .filter(classEntity -> {
+                        // Check if there's no attendance summary for this class today
+                        return summaryRepository.findByClassEntityIdAndAttendanceDate(classEntity.getId(), today).isEmpty();
+                    })
+                    .map(this::convertToDTO)
+                    .collect(Collectors.toList());
+
+            log.info("Found {} classes without attendance for today", classesWithoutAttendance.size());
+
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("Classes without attendance retrieved successfully", classesWithoutAttendance));
+
+        } catch (Exception e) {
+            log.error("Error while fetching classes without attendance: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch classes without attendance"));
         }
     }
 }

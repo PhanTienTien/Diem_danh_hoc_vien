@@ -11,6 +11,7 @@ public interface AttendanceConfigService {
     ResponseEntity<ApiResponse<AttendanceConfig>> getCurrentConfig();
 
     ResponseEntity<ApiResponse<AttendanceConfig>> saveConfig(
+            Integer dayOfWeek,
             LocalTime startTime,
             LocalTime lateThreshold,
             String description,
@@ -18,6 +19,7 @@ public interface AttendanceConfigService {
 
     ResponseEntity<ApiResponse<AttendanceConfig>> updateConfig(
             Long id,
+            Integer dayOfWeek,
             LocalTime startTime,
             LocalTime lateThreshold,
             String description,

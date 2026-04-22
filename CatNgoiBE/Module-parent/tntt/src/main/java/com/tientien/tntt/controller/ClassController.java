@@ -106,7 +106,12 @@ public class ClassController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return classService.getClassAttendanceSummary(id, startDate, endDate);
     }
-    
+
+    @GetMapping("/without-attendance-today")
+    public ResponseEntity<ApiResponse<List<ClassDTO>>> getClassesWithoutAttendanceForToday() {
+        return classService.getClassesWithoutAttendanceForToday();
+    }
+
     private String getCurrentUsername() {
         org.springframework.security.core.Authentication authentication = 
             org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

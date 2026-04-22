@@ -52,18 +52,35 @@ public class AttendanceServiceImpl implements AttendanceService {
      * @return PRESENT nếu đúng giờ, LATE nếu đi muộn
      */
     private AttendanceStatus calculateStatus(LocalDateTime checkInTime) {
-        Optional<AttendanceConfig> configOpt = configRepository.findFirstByIsActiveTrueOrderByCreatedAtDesc();
+        log.info("=== DEBUG calculateStatus ===");
+        log.info("Input checkInTime: {}", checkInTime);
 
+        Optional<AttendanceConfig> configOpt = configRepository.findFirstByIsActiveTrueOrderByCreatedAtDesc();
+        log.info("Config query executed. isPresent: {}", configOpt.isPresent());
+
+        LocalTime lateThreshold;
         if (configOpt.isEmpty()) {
-            // Default: sau 08:15 là muộn
-            LocalTime lateThreshold = LocalTime.of(8, 15);
-            return checkInTime.toLocalTime().isAfter(lateThreshold) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+            // Default: sau 07:40 là muộn (theo yêu cầu mặc định)
+            lateThreshold = LocalTime.of(7, 40);
+            log.info("No active config found, using default late threshold: {}", lateThreshold);
+        } else {
+            AttendanceConfig config = configOpt.get();
+            lateThreshold = config.getLateThreshold();
+            log.info("Found config ID: {}, lateThreshold: {}, startTime: {}, dayOfWeek: {}",
+                    config.getId(), config.getLateThreshold(), config.getStartTime(), config.getDayOfWeek());
+            log.info("Using lateThreshold value: {}", lateThreshold);
         }
 
-        AttendanceConfig config = configOpt.get();
-        LocalTime lateThreshold = config.getLateThreshold();
+        LocalTime checkInLocalTime = checkInTime.toLocalTime();
+        log.info("Extracted checkInLocalTime: {} (hour={}, minute={})",
+                checkInLocalTime, checkInLocalTime.getHour(), checkInLocalTime.getMinute());
+        log.info("Comparing: checkInLocalTime.isAfter({}) = ?", lateThreshold);
 
-        return checkInTime.toLocalTime().isAfter(lateThreshold) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+        boolean isLate = checkInLocalTime.isAfter(lateThreshold);
+        log.info("Result isLate: {}", isLate);
+        log.info("=== END DEBUG ===");
+
+        return isLate ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
     }
     
     @Override
@@ -84,10 +101,22 @@ public class AttendanceServiceImpl implements AttendanceService {
             if (existingAttendance.isPresent()) {
                 // Update existing attendance
                 attendance = existingAttendance.get();
-                attendance.setStatus(status);
+
+                // If marking as PRESENT (from frontend manual check), recalculate LATE/PRESENT based on time
+                // If user explicitly selects LATE, EXCUSED, or ABSENT, use that status directly
+                AttendanceStatus finalStatus = status;
+                if (status == AttendanceStatus.PRESENT) {
+                    // Always update checkInTime to current time when user manually checks in
+                    // This ensures the timestamp reflects when they actually checked in
+                    attendance.setCheckInTime(checkInTime);
+                    finalStatus = calculateStatus(checkInTime);
+                }
+
+                attendance.setStatus(finalStatus);
                 attendance.setNotes(notes);
                 attendance.setUpdatedBy(recordedBy);
-                log.info("Updating attendance for student: {} on {}", student.getStudentCode(), today);
+                log.info("Updating attendance for student: {} on {} at {} with status {}",
+                        student.getStudentCode(), today, checkInTime, finalStatus);
             } else {
                 // Create new attendance
                 // Auto-calculate status if PRESENT or null (not ABSENT or EXCUSED)

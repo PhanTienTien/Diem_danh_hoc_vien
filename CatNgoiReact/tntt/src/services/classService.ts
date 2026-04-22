@@ -71,4 +71,9 @@ export const classService = {
     const response = await api.get<ApiResponse<ClassAttendanceSummary>>(`/api/classes/${id}/attendance-summary`, { params });
     return response.data;
   },
+
+  getClassesWithoutAttendanceForToday: async (): Promise<ApiResponse<Class[]>> => {
+    const response = await api.get<ApiResponse<Class[]>>('/api/classes/without-attendance-today');
+    return response.data;
+  },
 };

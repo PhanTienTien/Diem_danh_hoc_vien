@@ -23,10 +23,11 @@ public class AttendanceConfigController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_LY_TNTT')")
     public ResponseEntity<ApiResponse<AttendanceConfig>> saveConfig(
             @Valid @RequestBody AttendanceConfigRequest request) {
         return configService.saveConfig(
+                request.getDayOfWeek(),
                 request.getStartTime(),
                 request.getLateThreshold(),
                 request.getDescription(),
@@ -34,12 +35,13 @@ public class AttendanceConfigController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_LY_TNTT')")
     public ResponseEntity<ApiResponse<AttendanceConfig>> updateConfig(
             @PathVariable Long id,
             @Valid @RequestBody AttendanceConfigRequest request) {
         return configService.updateConfig(
                 id,
+                request.getDayOfWeek(),
                 request.getStartTime(),
                 request.getLateThreshold(),
                 request.getDescription(),

@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface ClassService {
     
@@ -25,4 +26,6 @@ public interface ClassService {
     ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable);
     
     ResponseEntity<ApiResponse<ClassAttendanceSummaryDTO>> getClassAttendanceSummary(Long id, LocalDate startDate, LocalDate endDate);
+
+    ResponseEntity<ApiResponse<List<ClassDTO>>> getClassesWithoutAttendanceForToday();
 }

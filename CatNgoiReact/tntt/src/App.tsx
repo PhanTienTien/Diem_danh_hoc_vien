@@ -11,6 +11,7 @@ import { AttendancePage } from './pages/attendance';
 import { ReportPage } from './pages/reports';
 import { UserListPage } from './pages/users';
 import AnalyticsPage from './pages/analytics/AnalyticsPage';
+import { SettingsPage } from './pages/settings';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminOnlyRoute } from './components/AdminOnlyRoute';
 
@@ -41,6 +42,7 @@ function App() {
                             <Route path="/reports" element={<ReportPage />} />
                             <Route path="/users" element={<UserListPage />} />
                             <Route path="/analytics" element={<AnalyticsPage />} />
+                            <Route path="/settings" element={<SettingsPage />} />
                         </Route>
 
                         {/* ===== Default Route ===== */}

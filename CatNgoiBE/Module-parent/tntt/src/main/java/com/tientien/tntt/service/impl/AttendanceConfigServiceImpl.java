@@ -31,12 +31,13 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
                 return ResponseEntity.ok()
                         .body(ApiResponse.success("Config retrieved successfully", config.get()));
             } else {
-                // Return default config if no active config exists
+                // Return default config: Sunday 7:30-7:40 if no active config exists
                 AttendanceConfig defaultConfig = AttendanceConfig.builder()
-                        .startTime(LocalTime.of(8, 0))
-                        .lateThreshold(LocalTime.of(8, 15))
+                        .dayOfWeek(0)  // Sunday
+                        .startTime(LocalTime.of(7, 30))
+                        .lateThreshold(LocalTime.of(7, 40))
                         .isActive(true)
-                        .description("Default configuration")
+                        .description("Mặc định: Sáng Chủ nhật hàng tuần từ 7h30-7h40")
                         .build();
                 return ResponseEntity.ok()
                         .body(ApiResponse.success("No active config found, returning default", defaultConfig));
@@ -51,6 +52,7 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
     @Override
     @Transactional
     public ResponseEntity<ApiResponse<AttendanceConfig>> saveConfig(
+            Integer dayOfWeek,
             LocalTime startTime,
             LocalTime lateThreshold,
             String description,
@@ -62,6 +64,11 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
                         .body(ApiResponse.error("INVALID_TIME", "Late threshold must be after start time"));
             }
 
+            // Default to Sunday (0) if dayOfWeek not provided
+            if (dayOfWeek == null) {
+                dayOfWeek = 0;
+            }
+
             // Deactivate existing active config
             configRepository.findFirstByIsActiveTrueOrderByCreatedAtDesc()
                     .ifPresent(existing -> {
@@ -71,6 +78,7 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
                     });
 
             AttendanceConfig config = AttendanceConfig.builder()
+                    .dayOfWeek(dayOfWeek)
                     .startTime(startTime)
                     .lateThreshold(lateThreshold)
                     .description(description)
@@ -97,6 +105,7 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
     @Transactional
     public ResponseEntity<ApiResponse<AttendanceConfig>> updateConfig(
             Long id,
+            Integer dayOfWeek,
             LocalTime startTime,
             LocalTime lateThreshold,
             String description,
@@ -111,6 +120,7 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
 
             AttendanceConfig config = existing.get();
 
+            if (dayOfWeek != null) config.setDayOfWeek(dayOfWeek);
             if (startTime != null) config.setStartTime(startTime);
             if (lateThreshold != null) config.setLateThreshold(lateThreshold);
             if (description != null) config.setDescription(description);

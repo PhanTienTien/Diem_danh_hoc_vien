@@ -1,858 +1,948 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { attendanceService } from '../../services/attendanceService';
-import { studentService } from '../../services/studentService';
-import { classService } from '../../services/classService';
-import { useToast } from '../../components/ui/Toast';
-import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Modal } from '../../components/ui/Modal';
-import { usePermissions } from '../../hooks/usePermissions';
-import { Search, QrCode, Calendar, CheckCircle, XCircle, Clock, AlertCircle, Eye, Camera, Save, Users } from 'lucide-react';
+import React, {useState, useEffect, useRef} from 'react';
+import {attendanceService} from '../../services/attendanceService';
+import {studentService} from '../../services/studentService';
+import {classService} from '../../services/classService';
+import {attendanceConfigService} from '../../services/attendanceConfigService';
+import {useToast} from '../../components/ui/Toast';
+import {Button} from '../../components/ui/Button';
+import {Input} from '../../components/ui/Input';
+import {Card, CardHeader, CardTitle, CardContent} from '../../components/ui/Card';
+import {Modal} from '../../components/ui/Modal';
+import {usePermissions} from '../../hooks/usePermissions';
+import {
+    Search,
+    QrCode,
+    Calendar,
+    CheckCircle,
+    XCircle,
+    Clock,
+    AlertCircle,
+    Eye,
+    Camera,
+    Save,
+    Users
+} from 'lucide-react';
 import QRCode from 'react-qr-code';
 import jsQR from 'jsqr';
-import type { Attendance, AttendanceStatus, Student, Class } from '../../types';
+import type {Attendance, AttendanceStatus, Student, Class} from '../../types';
 
 type AttendanceRecord = {
-  studentId: number;
-  present: boolean;
-  status: 'ON_TIME' | 'LATE' | 'ABSENT';
-  notes: string;
-  checkInTime?: string;
+    studentId: number;
+    present: boolean;
+    status: 'ON_TIME' | 'LATE' | 'ABSENT';
+    notes: string;
+    checkInTime?: string;
+};
+
+type ScannedStudentData = Student & {
+    attendanceStatus?: 'ON_TIME' | 'LATE';
+    checkInTime?: string;
 };
 
 export const AttendancePage: React.FC = () => {
-  const [attendances, setAttendances] = useState<Attendance[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [selectedClass, setSelectedClass] = useState<number | ''>('');
-  const [classStudents, setClassStudents] = useState<Student[]>([]);
-  const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const savedDate = localStorage.getItem('attendanceSelectedDate');
-    return savedDate || new Date().toISOString().split('T')[0];
-  });
-  const [statusFilter, setStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
-  const [showModal, setShowModal] = useState(false);
-  const [showQrScanner, setShowQrScanner] = useState(false);
-  const [qrInput, setQrInput] = useState('');
-  const [scannedStudent, setScannedStudent] = useState<Student | null>(null);
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [summaryNotes, setSummaryNotes] = useState('');
-  const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, { total: number; present: number; absent: number; late: number }>>({});
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { showToast } = useToast();
-  const { isUser } = usePermissions();
-
-  useEffect(() => {
-    loadClasses();
-    loadStudents();
-    loadAttendanceByDate();
-  }, []);
-
-  
-
-  useEffect(() => {
-    if (selectedDate) {
-      loadAttendanceByDate();
-    }
-  }, [selectedDate]);
-
-  useEffect(() => {
-    localStorage.setItem('attendanceSelectedDate', selectedDate);
-  }, [selectedDate]);
-
-  useEffect(() => {
-    if (selectedClass && classes.length > 0) {
-      loadClassStudents(selectedClass);
-    } else {
-      setClassStudents([]);
-      setAttendanceData({});
-    }
-  }, [selectedClass, classes]);
-
-  useEffect(() => {
-    loadMonthlyAttendance();
-  }, [classStudents, selectedDate]);
-
-  useEffect(() => {
-    // Initialize attendance data when class students or existing attendance changes
-    const newAttendanceData: Record<number, AttendanceRecord> = {};
-    classStudents.forEach((student, index) => {
-      const existingAttendance = attendances.find(a => a.student.id === student.id);
-      newAttendanceData[student.id] = {
-        studentId: student.id,
-        present: existingAttendance ? existingAttendance.status !== 'ABSENT' : false,
-        status: existingAttendance ? (existingAttendance.status === 'LATE' ? 'LATE' : 'ON_TIME') : 'ON_TIME',
-        notes: existingAttendance?.notes || '',
-        checkInTime: existingAttendance?.checkInTime || '',
-      };
+    const [attendances, setAttendances] = useState<Attendance[]>([]);
+    const [students, setStudents] = useState<Student[]>([]);
+    const [classes, setClasses] = useState<Class[]>([]);
+    const [selectedClass, setSelectedClass] = useState<number | ''>('');
+    const [classStudents, setClassStudents] = useState<Student[]>([]);
+    const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
+    const [isLoading, setIsLoading] = useState(true);
+    const [selectedDate, setSelectedDate] = useState(() => {
+        const savedDate = localStorage.getItem('attendanceSelectedDate');
+        return savedDate || new Date().toISOString().split('T')[0];
     });
-    setAttendanceData(newAttendanceData);
-  }, [classStudents, attendances]);
+    const [statusFilter, setStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
+    const [showModal, setShowModal] = useState(false);
+    const [showQrScanner, setShowQrScanner] = useState(false);
+    const [qrInput, setQrInput] = useState('');
+    const [scannedStudent, setScannedStudent] = useState<ScannedStudentData | null>(null);
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [summaryNotes, setSummaryNotes] = useState('');
+    const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, {
+        total: number;
+        present: number;
+        absent: number;
+        late: number
+    }>>({});
+    const [lateThresholdMinutes, setLateThresholdMinutes] = useState<number>(7 * 60 + 40); // Default 7:40
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const {showToast} = useToast();
+    const {isUser} = usePermissions();
 
-  useEffect(() => {
-    if (showQrScanner) {
-      startQrScanner();
-    } else {
-      stopQrScanner();
-    }
-  }, [showQrScanner]);
-
-  const loadClasses = async () => {
-    try {
-      const response = await classService.getAllClasses({ size: 100 });
-      if (response.success) {
-        setClasses(response.data.content);
-      }
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách lớp');
-    }
-  };
-
-  const loadStudents = async () => {
-    try {
-      const response = await studentService.getAllStudents({ status: 'ACTIVE', size: 1000 });
-      if (response.success) {
-        setStudents(response.data.content);
-      }
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh');
-    }
-  };
-
-  const loadClassStudents = async (classId: number) => {
-    try {
-      // Get academicYear from the selected class, not from current date
-      const selectedClassObj = classes.find(c => c.id === classId);
-      const academicYear = selectedClassObj?.academicYear;
-
-      const response = await studentService.getStudentsByClass(classId, academicYear);
-
-      if (response.success) {
-        setClassStudents(response.data);
-      } else {
-        setClassStudents([]);
-        showToast('error', response.message || 'Không thể tải danh sách học sinh');
-      }
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh theo lớp');
-      setClassStudents([]);
-    }
-  };
-
-  const loadAttendanceByDate = async () => {
-    setIsLoading(true);
-    try {
-      const response = await attendanceService.getAttendanceByDate(selectedDate);
-      if (response.success) {
-        let filteredData = response.data;
-      // Always load all attendance data, filter only for display
-        
-        setAttendances(filteredData);
-      }
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadMonthlyAttendance = async () => {
-    if (!selectedClass || classStudents.length === 0) return;
-
-    try {
-      const date = new Date(selectedDate);
-      const year = date.getFullYear();
-      const month = date.getMonth();
-      
-      // Get all Sundays in the current month
-      const sundays: string[] = [];
-      const firstDay = new Date(year, month, 1);
-      const lastDay = new Date(year, month + 1, 0);
-      
-      for (let d = firstDay; d <= lastDay; d.setDate(d.getDate() + 1)) {
-        if (d.getDay() === 0) { // Sunday
-          sundays.push(d.toISOString().split('T')[0]);
-        }
-      }
-
-      // Load attendance for all Sundays in the month for all students in the class
-      const monthlyData: Record<number, { total: number; present: number; absent: number; late: number }> = {};
-      
-      for (const student of classStudents) {
-        let total = 0;
-        let present = 0;
-        let absent = 0;
-        let late = 0;
-
-        for (const sunday of sundays) {
-          const response = await attendanceService.getStudentAttendance(student.id, {
-            startDate: sunday,
-            endDate: sunday
-          });
-
-          if (response.success && response.data.length > 0) {
-            total++;
-            const attendance = response.data[0];
-            if (attendance.status === 'PRESENT') {
-              present++;
-            } else if (attendance.status === 'LATE') {
-              late++;
-              present++;
-            } else if (attendance.status === 'ABSENT') {
-              absent++;
+    // Load attendance config (late threshold) from backend
+    const loadAttendanceConfig = async () => {
+        try {
+            const response = await attendanceConfigService.getCurrentConfig();
+            if (response.success && response.data) {
+                const config = response.data;
+                // Parse lateThreshold (format: "HH:mm")
+                const [hours, minutes] = config.lateThreshold.split(':').map(Number);
+                const thresholdMinutes = hours * 60 + minutes;
+                setLateThresholdMinutes(thresholdMinutes);
+                console.log('Loaded late threshold from config:', config.lateThreshold, '=', thresholdMinutes, 'minutes');
             }
-          }
+        } catch (error) {
+            console.error('Error loading attendance config:', error);
+            // Keep default 7:40 if failed
+        }
+    };
+
+    useEffect(() => {
+        loadClasses();
+        loadStudents();
+        loadAttendanceByDate();
+        loadAttendanceConfig(); // Load config on mount
+    }, []);
+
+
+    useEffect(() => {
+        if (selectedDate) {
+            loadAttendanceByDate();
+        }
+    }, [selectedDate]);
+
+    useEffect(() => {
+        localStorage.setItem('attendanceSelectedDate', selectedDate);
+    }, [selectedDate]);
+
+    useEffect(() => {
+        if (selectedClass && classes.length > 0) {
+            loadClassStudents(selectedClass);
+        } else {
+            setClassStudents([]);
+            setAttendanceData({});
+        }
+    }, [selectedClass, classes]);
+
+    useEffect(() => {
+        loadMonthlyAttendance();
+    }, [classStudents, selectedDate]);
+
+    useEffect(() => {
+        // Initialize attendance data when class students or existing attendance changes
+        const newAttendanceData: Record<number, AttendanceRecord> = {};
+        classStudents.forEach((student, index) => {
+            const existingAttendance = attendances.find(a => a.student.id === student.id);
+            newAttendanceData[student.id] = {
+                studentId: student.id,
+                present: existingAttendance ? existingAttendance.status !== 'ABSENT' : false,
+                status: existingAttendance ? (existingAttendance.status === 'LATE' ? 'LATE' : 'ON_TIME') : 'ON_TIME',
+                notes: existingAttendance?.notes || '',
+                checkInTime: existingAttendance?.checkInTime || '',
+            };
+        });
+        setAttendanceData(newAttendanceData);
+    }, [classStudents, attendances]);
+
+    useEffect(() => {
+        if (showQrScanner) {
+            startQrScanner();
+        } else {
+            stopQrScanner();
+        }
+    }, [showQrScanner]);
+
+    const loadClasses = async () => {
+        try {
+            const response = await classService.getAllClasses({size: 100});
+            if (response.success) {
+                setClasses(response.data.content);
+            }
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách lớp');
+        }
+    };
+
+    const loadStudents = async () => {
+        try {
+            const response = await studentService.getAllStudents({status: 'ACTIVE', size: 1000});
+            if (response.success) {
+                setStudents(response.data.content);
+            }
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh');
+        }
+    };
+
+    const loadClassStudents = async (classId: number) => {
+        try {
+            // Get academicYear from the selected class, not from current date
+            const selectedClassObj = classes.find(c => c.id === classId);
+            const academicYear = selectedClassObj?.academicYear;
+
+            const response = await studentService.getStudentsByClass(classId, academicYear);
+
+            if (response.success) {
+                setClassStudents(response.data);
+            } else {
+                setClassStudents([]);
+                showToast('error', response.message || 'Không thể tải danh sách học sinh');
+            }
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh theo lớp');
+            setClassStudents([]);
+        }
+    };
+
+    const loadAttendanceByDate = async () => {
+        setIsLoading(true);
+        try {
+            const response = await attendanceService.getAttendanceByDate(selectedDate);
+            if (response.success) {
+                let filteredData = response.data;
+                // Always load all attendance data, filter only for display
+
+                setAttendances(filteredData);
+            }
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const loadMonthlyAttendance = async () => {
+        if (!selectedClass || classStudents.length === 0) return;
+
+        try {
+            const date = new Date(selectedDate);
+            const year = date.getFullYear();
+            const month = date.getMonth();
+
+            // Get all Sundays in the current month
+            const sundays: string[] = [];
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+
+            for (let d = firstDay; d <= lastDay; d.setDate(d.getDate() + 1)) {
+                if (d.getDay() === 0) { // Sunday
+                    sundays.push(d.toISOString().split('T')[0]);
+                }
+            }
+
+            // Load attendance for all Sundays in the month for all students in the class
+            const monthlyData: Record<number, { total: number; present: number; absent: number; late: number }> = {};
+
+            for (const student of classStudents) {
+                let total = 0;
+                let present = 0;
+                let absent = 0;
+                let late = 0;
+
+                for (const sunday of sundays) {
+                    const response = await attendanceService.getStudentAttendance(student.id, {
+                        startDate: sunday,
+                        endDate: sunday
+                    });
+
+                    if (response.success && response.data.length > 0) {
+                        total++;
+                        const attendance = response.data[0];
+                        if (attendance.status === 'PRESENT') {
+                            present++;
+                        } else if (attendance.status === 'LATE') {
+                            late++;
+                            present++;
+                        } else if (attendance.status === 'ABSENT') {
+                            absent++;
+                        }
+                    }
+                }
+
+                monthlyData[student.id] = {total, present, absent, late};
+            }
+
+            setMonthlyAttendance(monthlyData);
+        } catch (error: any) {
+            console.error('Error loading monthly attendance:', error);
+        }
+    };
+
+    const handleRecordAttendance = async (studentId: number, status: AttendanceStatus, notes?: string) => {
+        try {
+            await attendanceService.recordAttendance({studentId, status, notes});
+            showToast('success', 'Điểm danh thành công');
+            loadAttendanceByDate();
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi điểm danh');
+        }
+    };
+
+    const handleAttendanceChange = (studentId: number, field: keyof AttendanceRecord, value: any) => {
+        setAttendanceData(prev => {
+            const now = new Date();
+            const currentTime = now.getHours() * 60 + now.getMinutes(); // Minutes since midnight
+            // Use lateThreshold from config (loaded from backend), default to 7:40 if not loaded yet
+            const isLate = currentTime > lateThresholdMinutes;
+
+            return {
+                ...prev,
+                [studentId]: {
+                    ...prev[studentId],
+                    [field]: value,
+                    // When ticking present, set checkInTime and calculate status based on current time
+                    checkInTime: field === 'present' && value
+                        ? now.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})
+                        : prev[studentId]?.checkInTime,
+                    // Auto-set status based on config lateThreshold
+                    status: field === 'present' && value
+                        ? (isLate ? 'LATE' : 'ON_TIME')
+                        : (field === 'status' ? value : prev[studentId]?.status),
+                }
+            };
+        });
+    };
+
+    const filteredStudents = classStudents.filter(student => {
+        if (!searchTerm.trim()) return true;
+        const term = searchTerm.toLowerCase();
+        return (
+            student.studentCode.toLowerCase().includes(term) ||
+            student.fullName.toLowerCase().includes(term) ||
+            (student.christianName && student.christianName.toLowerCase().includes(term))
+        );
+    });
+
+    const handleSaveBatchAttendance = async () => {
+        try {
+            if (!selectedClass || typeof selectedClass !== 'number') {
+                showToast('warning', 'Vui lòng chọn lớp trước khi lưu điểm danh');
+                return;
+            }
+
+            const records = Object.values(attendanceData).map(record => ({
+                studentId: record.studentId,
+                status: record.present
+                    ? (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const)
+                    : 'ABSENT' as const,
+                notes: record.notes,
+            }));
+
+            if (records.length === 0) {
+                showToast('warning', 'Không có học sinh nào để điểm danh');
+                return;
+            }
+
+            await attendanceService.recordBatchAttendance(records);
+
+            // Save class attendance summary
+            const presentCount = filteredStudents.filter(s => attendanceData[s.id]?.present).length;
+            const lateCount = filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length;
+            const absentCount = filteredStudents.filter(s => !attendanceData[s.id]?.present).length;
+
+            await attendanceService.saveClassAttendanceSummary({
+                classId: selectedClass,
+                attendanceDate: selectedDate,
+                totalStudents: filteredStudents.length,
+                presentCount,
+                lateCount,
+                absentCount,
+                notes: summaryNotes,
+            });
+
+            showToast('success', `Đã lưu điểm danh cho ${records.length} học sinh`);
+            loadAttendanceByDate();
+            setSummaryNotes('');
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi lưu điểm danh');
+        }
+    };
+
+    const handleQrScan = async () => {
+        if (!qrInput.trim()) {
+            showToast('warning', 'Vui lòng nhập mã QR');
+            return;
         }
 
-        monthlyData[student.id] = { total, present, absent, late };
-      }
+        if (!selectedClass) {
+            showToast('warning', 'Vui lòng chọn lớp trước khi quét QR');
+            return;
+        }
 
-      setMonthlyAttendance(monthlyData);
-    } catch (error: any) {
-      console.error('Error loading monthly attendance:', error);
-    }
-  };
+        try {
+            const response = await attendanceService.recordAttendanceByQr({
+                qrCode: qrInput,
+                classId: typeof selectedClass === 'number' ? selectedClass : undefined
+            });
+            if (response.success) {
+                const student = response.data.student;
+                const attendance = response.data;
+                // Map backend status (PRESENT/LATE) to frontend status (ON_TIME/LATE)
+                const attendanceStatus = attendance.status === 'LATE' ? 'LATE' : 'ON_TIME';
+                const checkInTime = attendance.checkInTime
+                    ? new Date(attendance.checkInTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})
+                    : new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
 
-  const handleRecordAttendance = async (studentId: number, status: AttendanceStatus, notes?: string) => {
-    try {
-      await attendanceService.recordAttendance({ studentId, status, notes });
-      showToast('success', 'Điểm danh thành công');
-      loadAttendanceByDate();
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi điểm danh');
-    }
-  };
+                setScannedStudent({
+                    ...student,
+                    qrCode: student.qrCode || '',
+                    status: 'ACTIVE',
+                    attendanceStatus,
+                    checkInTime
+                });
+                setShowConfirmModal(true);
+                setQrInput('');
+            }
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Mã QR không hợp lệ');
+        }
+    };
 
-  const handleAttendanceChange = (studentId: number, field: keyof AttendanceRecord, value: any) => {
-    setAttendanceData(prev => ({
-      ...prev,
-      [studentId]: {
-        ...prev[studentId],
-        [field]: value,
-        checkInTime: field === 'present' && value ? new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : prev[studentId]?.checkInTime,
-      }
-    }));
-  };
+    const handleConfirmAttendance = async () => {
+        if (!scannedStudent) return;
 
-  const filteredStudents = classStudents.filter(student => {
-    if (!searchTerm.trim()) return true;
-    const term = searchTerm.toLowerCase();
+        try {
+            // Update attendance data for the scanned student
+            // Use status from backend (attendanceStatus) instead of hardcoded value
+            if (scannedStudent.id) {
+                setAttendanceData(prev => ({
+                    ...prev,
+                    [scannedStudent.id]: {
+                        ...prev[scannedStudent.id],
+                        present: true,
+                        status: scannedStudent.attendanceStatus || 'ON_TIME',
+                        checkInTime: scannedStudent.checkInTime || new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}),
+                    }
+                }));
+            }
+
+            showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
+            setShowConfirmModal(false);
+            setScannedStudent(null);
+            loadAttendanceByDate();
+        } catch (error: any) {
+            showToast('error', error.response?.data?.message || 'Lỗi khi xác nhận điểm danh');
+        }
+    };
+
+    const handleRejectAttendance = () => {
+        showToast('info', 'Đã từ chối điểm danh');
+        setShowConfirmModal(false);
+        setScannedStudent(null);
+    };
+
+    const startQrScanner = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+                videoRef.current.play();
+                setShowQrScanner(true);
+                scanQrCode();
+            }
+        } catch (error) {
+            showToast('error', 'Không thể truy cập camera');
+        }
+    };
+
+    const stopQrScanner = () => {
+        if (videoRef.current && videoRef.current.srcObject) {
+            const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
+            tracks.forEach(track => track.stop());
+            videoRef.current.srcObject = null;
+        }
+        setShowQrScanner(false);
+    };
+
+    const scanQrCode = () => {
+        if (!showQrScanner || !videoRef.current || !canvasRef.current) return;
+
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d', {willReadFrequently: true});
+        const video = videoRef.current;
+
+        if (video.readyState === video.HAVE_ENOUGH_DATA && context) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Get image data and try to decode QR
+            const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                inversionAttempts: 'attemptBoth',
+            });
+
+            if (code) {
+                // QR Code detected
+                setQrInput(code.data);
+                showToast('success', 'Đã quét mã QR: ' + code.data.substring(0, 20) + '...');
+                // Optionally auto-submit
+                // handleQrScan();
+            }
+        }
+
+        if (showQrScanner) {
+            requestAnimationFrame(scanQrCode);
+        }
+    };
+
+    const getStatusIcon = (status: AttendanceStatus) => {
+        switch (status) {
+            case 'PRESENT':
+                return <CheckCircle className="w-5 h-5 text-green-600"/>;
+            case 'ABSENT':
+                return <XCircle className="w-5 h-5 text-red-600"/>;
+            case 'LATE':
+                return <Clock className="w-5 h-5 text-yellow-600"/>;
+            case 'EXCUSED':
+                return <AlertCircle className="w-5 h-5 text-blue-600"/>;
+        }
+    };
+
+    const getAttendanceStatusColor = (present: boolean, status: string) => {
+        if (!present) return 'bg-red-50 text-red-700 border-red-200';
+        if (status === 'LATE') return 'bg-yellow-50 text-yellow-700 border-yellow-200';
+        return 'bg-green-50 text-green-700 border-green-200';
+    };
+
+    const getStatusLabel = (status: AttendanceStatus) => {
+        const labels: Record<AttendanceStatus, string> = {
+            PRESENT: 'Có mặt',
+            ABSENT: 'Vắng mặt',
+            LATE: 'Đi muộn',
+            EXCUSED: 'Có phép',
+        };
+        return labels[status];
+    };
+
+    const getStatusColor = (status: AttendanceStatus) => {
+        const colors: Record<AttendanceStatus, string> = {
+            PRESENT: 'bg-green-100 text-green-800',
+            ABSENT: 'bg-red-100 text-red-800',
+            LATE: 'bg-yellow-100 text-yellow-800',
+            EXCUSED: 'bg-blue-100 text-blue-800',
+        };
+        return colors[status];
+    };
+
     return (
-      student.studentCode.toLowerCase().includes(term) ||
-      student.fullName.toLowerCase().includes(term) ||
-      (student.christianName && student.christianName.toLowerCase().includes(term))
-    );
-  });
-
-  const handleSaveBatchAttendance = async () => {
-    try {
-      if (!selectedClass || typeof selectedClass !== 'number') {
-        showToast('warning', 'Vui lòng chọn lớp trước khi lưu điểm danh');
-        return;
-      }
-
-      const records = Object.values(attendanceData).map(record => ({
-        studentId: record.studentId,
-        status: record.present
-          ? (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const)
-          : 'ABSENT' as const,
-        notes: record.notes,
-      }));
-
-      if (records.length === 0) {
-        showToast('warning', 'Không có học sinh nào để điểm danh');
-        return;
-      }
-
-      await attendanceService.recordBatchAttendance(records);
-
-      // Save class attendance summary
-      const presentCount = filteredStudents.filter(s => attendanceData[s.id]?.present).length;
-      const lateCount = filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length;
-      const absentCount = filteredStudents.filter(s => !attendanceData[s.id]?.present).length;
-
-      await attendanceService.saveClassAttendanceSummary({
-        classId: selectedClass,
-        attendanceDate: selectedDate,
-        totalStudents: filteredStudents.length,
-        presentCount,
-        lateCount,
-        absentCount,
-        notes: summaryNotes,
-      });
-
-      showToast('success', `Đã lưu điểm danh cho ${records.length} học sinh`);
-      loadAttendanceByDate();
-      setSummaryNotes('');
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi lưu điểm danh');
-    }
-  };
-
-  const handleQrScan = async () => {
-    if (!qrInput.trim()) {
-      showToast('warning', 'Vui lòng nhập mã QR');
-      return;
-    }
-
-    if (!selectedClass) {
-      showToast('warning', 'Vui lòng chọn lớp trước khi quét QR');
-      return;
-    }
-
-    try {
-      const response = await attendanceService.recordAttendanceByQr({
-        qrCode: qrInput,
-        classId: typeof selectedClass === 'number' ? selectedClass : undefined
-      });
-      if (response.success) {
-        const student = response.data.student;
-        setScannedStudent({
-          ...student,
-          qrCode: student.qrCode || '',
-          status: 'ACTIVE'
-        });
-        setShowConfirmModal(true);
-        setQrInput('');
-      }
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Mã QR không hợp lệ');
-    }
-  };
-
-  const handleConfirmAttendance = async () => {
-    if (!scannedStudent) return;
-
-    try {
-      // Update attendance data for the scanned student
-      if (scannedStudent.id) {
-        setAttendanceData(prev => ({
-          ...prev,
-          [scannedStudent.id]: {
-            ...prev[scannedStudent.id],
-            present: true,
-            status: 'ON_TIME',
-            checkInTime: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-          }
-        }));
-      }
-
-      showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
-      setShowConfirmModal(false);
-      setScannedStudent(null);
-      loadAttendanceByDate();
-    } catch (error: any) {
-      showToast('error', error.response?.data?.message || 'Lỗi khi xác nhận điểm danh');
-    }
-  };
-
-  const handleRejectAttendance = () => {
-    showToast('info', 'Đã từ chối điểm danh');
-    setShowConfirmModal(false);
-    setScannedStudent(null);
-  };
-
-  const startQrScanner = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-        setShowQrScanner(true);
-        scanQrCode();
-      }
-    } catch (error) {
-      showToast('error', 'Không thể truy cập camera');
-    }
-  };
-
-  const stopQrScanner = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
-      tracks.forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    setShowQrScanner(false);
-  };
-
-  const scanQrCode = () => {
-    if (!showQrScanner || !videoRef.current || !canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    const video = videoRef.current;
-
-    if (video.readyState === video.HAVE_ENOUGH_DATA && context) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      
-      // Get image data and try to decode QR
-      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'attemptBoth',
-      });
-      
-      if (code) {
-        // QR Code detected
-        setQrInput(code.data);
-        showToast('success', 'Đã quét mã QR: ' + code.data.substring(0, 20) + '...');
-        // Optionally auto-submit
-        // handleQrScan();
-      }
-    }
-
-    if (showQrScanner) {
-      requestAnimationFrame(scanQrCode);
-    }
-  };
-
-  const getStatusIcon = (status: AttendanceStatus) => {
-    switch (status) {
-      case 'PRESENT':
-        return <CheckCircle className="w-5 h-5 text-green-600" />;
-      case 'ABSENT':
-        return <XCircle className="w-5 h-5 text-red-600" />;
-      case 'LATE':
-        return <Clock className="w-5 h-5 text-yellow-600" />;
-      case 'EXCUSED':
-        return <AlertCircle className="w-5 h-5 text-blue-600" />;
-    }
-  };
-
-  const getAttendanceStatusColor = (present: boolean, status: string) => {
-    if (!present) return 'bg-red-50 text-red-700 border-red-200';
-    if (status === 'LATE') return 'bg-yellow-50 text-yellow-700 border-yellow-200';
-    return 'bg-green-50 text-green-700 border-green-200';
-  };
-
-  const getStatusLabel = (status: AttendanceStatus) => {
-    const labels: Record<AttendanceStatus, string> = {
-      PRESENT: 'Có mặt',
-      ABSENT: 'Vắng mặt',
-      LATE: 'Đi muộn',
-      EXCUSED: 'Có phép',
-    };
-    return labels[status];
-  };
-
-  const getStatusColor = (status: AttendanceStatus) => {
-    const colors: Record<AttendanceStatus, string> = {
-      PRESENT: 'bg-green-100 text-green-800',
-      ABSENT: 'bg-red-100 text-red-800',
-      LATE: 'bg-yellow-100 text-yellow-800',
-      EXCUSED: 'bg-blue-100 text-blue-800',
-    };
-    return colors[status];
-  };
-
-  return (
-    <div className="p-6">
-      {/* Class Attendance Section */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="w-5 h-5" />
-            Điểm Danh Theo Lớp
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {/* Controls */}
-          <div className="flex gap-4 mb-6 flex-wrap items-end">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Chọn lớp</label>
-              <select
-                value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value ? parseInt(e.target.value) : '')}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px]"
-              >
-                <option value="">-- Chọn lớp --</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.className} - {cls.academicYear}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Ngày học</label>
-              <Input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-48"
-              />
-            </div>
-            {selectedClass && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tìm kiếm</label>
-                <Input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Tên hoặc mã học sinh"
-                  className="w-64"
-                />
-              </div>
-            )}
-            {!isUser && selectedClass && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú tổng hợp</label>
-                <Input
-                  type="text"
-                  value={summaryNotes}
-                  onChange={(e) => setSummaryNotes(e.target.value)}
-                  placeholder="Ghi chú cho buổi điểm danh..."
-                  className="w-64"
-                />
-              </div>
-            )}
-            {!isUser && selectedClass && (
-              <>
-                <Button onClick={() => setShowQrScanner(true)} variant="outline">
-                  <Camera className="w-4 h-4 mr-2" />
-                  Quét mã QR
-                </Button>
-                <Button onClick={handleSaveBatchAttendance} variant="primary">
-                  <Save className="w-4 h-4 mr-2" />
-                  Lưu điểm danh
-                </Button>
-              </>
-            )}
-          </div>
-
-          {/* Attendance Table */}
-          {selectedClass ? (
-            isLoading ? (
-              <div className="text-center py-8">Đang tải...</div>
-            ) : classStudents.length > 0 ? (
-              <div className="overflow-x-auto">
-                {/* Warning for students with high absence */}
-                {(() => {
-                  const warningStudents = filteredStudents.filter(student => {
-                    const stats = monthlyAttendance[student.id];
-                    if (!stats || stats.total === 0) return false;
-                    const absenceRatio = stats.absent / stats.total;
-                    return absenceRatio >= 2/3;
-                  });
-
-                  if (warningStudents.length === 0) return null;
-
-                  return (
-                    <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                      <div className="flex items-center gap-2 mb-2">
-                        <AlertCircle className="w-5 h-5 text-red-600" />
-                        <span className="font-semibold text-red-700">Cảnh cáo học sinh nghỉ nhiều buổi:</span>
-                      </div>
-                      <div className="space-y-1">
-                        {warningStudents.map(student => {
-                          const stats = monthlyAttendance[student.id];
-                          const absenceRatio = stats ? stats.absent / stats.total : 0;
-                          return (
-                            <div key={student.id} className="text-sm text-red-600">
-                              <span className="font-medium">{student.fullName}</span>
-                              <span className="text-gray-500"> ({student.studentCode})</span>
-                              <span> - Đã nghỉ {stats?.absent}/{stats?.total} buổi ({Math.round(absenceRatio * 100)}%)</span>
+        <div className="p-6">
+            {/* Class Attendance Section */}
+            <Card className="mb-6">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Users className="w-5 h-5"/>
+                        Điểm Danh Theo Lớp
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {/* Controls */}
+                    <div className="flex gap-4 mb-6 flex-wrap items-end">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Chọn lớp</label>
+                            <select
+                                value={selectedClass}
+                                onChange={(e) => setSelectedClass(e.target.value ? parseInt(e.target.value) : '')}
+                                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px]"
+                            >
+                                <option value="">-- Chọn lớp --</option>
+                                {classes.map((cls) => (
+                                    <option key={cls.id} value={cls.id}>
+                                        {cls.className} - {cls.academicYear}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Ngày học</label>
+                            <Input
+                                type="date"
+                                value={selectedDate}
+                                onChange={(e) => setSelectedDate(e.target.value)}
+                                className="w-48"
+                            />
+                        </div>
+                        {selectedClass && (
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Tìm kiếm</label>
+                                <Input
+                                    type="text"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    placeholder="Tên hoặc mã học sinh"
+                                    className="w-64"
+                                />
                             </div>
-                          );
-                        })}
-                      </div>
+                        )}
+                        {!isUser && selectedClass && (
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú tổng hợp</label>
+                                <Input
+                                    type="text"
+                                    value={summaryNotes}
+                                    onChange={(e) => setSummaryNotes(e.target.value)}
+                                    placeholder="Ghi chú cho buổi điểm danh..."
+                                    className="w-64"
+                                />
+                            </div>
+                        )}
+                        {!isUser && selectedClass && (
+                            <>
+                                <Button onClick={() => setShowQrScanner(true)} variant="outline">
+                                    <Camera className="w-4 h-4 mr-2"/>
+                                    Quét mã QR
+                                </Button>
+                                <Button onClick={handleSaveBatchAttendance} variant="primary">
+                                    <Save className="w-4 h-4 mr-2"/>
+                                    Lưu điểm danh
+                                </Button>
+                            </>
+                        )}
                     </div>
-                  );
-                })()}
 
-                {/* Summary - Moved above table */}
-                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
+                    {/* Attendance Table */}
+                    {selectedClass ? (
+                        isLoading ? (
+                            <div className="text-center py-8">Đang tải...</div>
+                        ) : classStudents.length > 0 ? (
+                            <div className="overflow-x-auto">
+                                {/* Warning for students with high absence */}
+                                {(() => {
+                                    const warningStudents = filteredStudents.filter(student => {
+                                        const stats = monthlyAttendance[student.id];
+                                        if (!stats || stats.total === 0) return false;
+                                        const absenceRatio = stats.absent / stats.total;
+                                        return absenceRatio >= 2 / 3;
+                                    });
+
+                                    if (warningStudents.length === 0) return null;
+
+                                    return (
+                                        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <AlertCircle className="w-5 h-5 text-red-600"/>
+                                                <span className="font-semibold text-red-700">Cảnh cáo học sinh nghỉ nhiều buổi:</span>
+                                            </div>
+                                            <div className="space-y-1">
+                                                {warningStudents.map(student => {
+                                                    const stats = monthlyAttendance[student.id];
+                                                    const absenceRatio = stats ? stats.absent / stats.total : 0;
+                                                    return (
+                                                        <div key={student.id} className="text-sm text-red-600">
+                                                            <span className="font-medium">{student.fullName}</span>
+                                                            <span
+                                                                className="text-gray-500"> ({student.studentCode})</span>
+                                                            <span> - Đã nghỉ {stats?.absent}/{stats?.total} buổi ({Math.round(absenceRatio * 100)}%)</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
+                                {/* Summary - Moved above table */}
+                                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
                   <span className="font-medium">
                     Tổng: {filteredStudents.length} học sinh {searchTerm && `(đã lọc từ ${classStudents.length})`}
                   </span>
-                  <span className="text-green-700">
+                                    <span className="text-green-700">
                     Có mặt: {filteredStudents.filter(s => attendanceData[s.id]?.present).length}
                   </span>
-                  <span className="text-red-700">
+                                    <span className="text-red-700">
                     Vắng: {filteredStudents.filter(s => !attendanceData[s.id]?.present).length}
                   </span>
-                  <span className="text-yellow-700">
+                                    <span className="text-yellow-700">
                     Đi muộn: {filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length}
                   </span>
-                </div>
+                                </div>
 
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="bg-gray-100 border-b-2 border-gray-200">
-                      <th className="text-left p-3 w-12">STT</th>
-                      <th className="text-left p-3">Mã HV</th>
-                      <th className="text-left p-3">Tên Thánh</th>
-                      <th className="text-left p-3">Họ và tên</th>
-                      <th className="text-center p-3 w-24">Có mặt</th>
-                      <th className="text-left p-3 w-32">Thời gian</th>
-                      <th className="text-left p-3 w-36">Trạng thái</th>
-                      <th className="text-left p-3">Ghi chú</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredStudents.map((student, index) => {
-                      const record = attendanceData[student.id] || { present: true, status: 'ON_TIME', notes: '' };
-                      const isAbsent = !record.present;
-                      
-                      return (
-                        <tr 
-                          key={student.id} 
-                          className={`border-b hover:bg-gray-50 transition-colors ${
-                            isAbsent ? 'bg-red-50 opacity-75' : ''
-                          }`}
-                        >
-                          <td className="p-3 text-center font-medium">{index + 1}</td>
-                          <td className="p-3 font-mono text-sm">{student.studentCode}</td>
-                          <td className="p-3 font-medium text-blue-700">
-                            {student.christianName || '-'}
-                          </td>
-                          <td className="p-3 font-medium">
-                            {student.fullName}
-                          </td>
-                          <td className="p-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={record.present}
-                              onChange={(e) => handleAttendanceChange(student.id, 'present', e.target.checked)}
-                              disabled={isUser}
-                              className={`w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUser ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                <table className="w-full border-collapse">
+                                    <thead>
+                                    <tr className="bg-gray-100 border-b-2 border-gray-200">
+                                        <th className="text-left p-3 w-12">STT</th>
+                                        <th className="text-left p-3">Mã HV</th>
+                                        <th className="text-left p-3">Tên Thánh</th>
+                                        <th className="text-left p-3">Họ và tên</th>
+                                        <th className="text-center p-3 w-24">Có mặt</th>
+                                        <th className="text-left p-3 w-32">Thời gian</th>
+                                        <th className="text-left p-3 w-36">Trạng thái</th>
+                                        <th className="text-left p-3">Ghi chú</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {filteredStudents.map((student, index) => {
+                                        const record = attendanceData[student.id] || {
+                                            present: true,
+                                            status: 'ON_TIME',
+                                            notes: ''
+                                        };
+                                        const isAbsent = !record.present;
+
+                                        return (
+                                            <tr
+                                                key={student.id}
+                                                className={`border-b hover:bg-gray-50 transition-colors ${
+                                                    isAbsent ? 'bg-red-50 opacity-75' : ''
+                                                }`}
+                                            >
+                                                <td className="p-3 text-center font-medium">{index + 1}</td>
+                                                <td className="p-3 font-mono text-sm">{student.studentCode}</td>
+                                                <td className="p-3 font-medium text-blue-700">
+                                                    {student.christianName || '-'}
+                                                </td>
+                                                <td className="p-3 font-medium">
+                                                    {student.fullName}
+                                                </td>
+                                                <td className="p-3 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={record.present}
+                                                        onChange={(e) => handleAttendanceChange(student.id, 'present', e.target.checked)}
+                                                        disabled={isUser}
+                                                        className={`w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUser ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                                    />
+                                                </td>
+                                                <td className="p-3 text-sm font-mono">
+                                                    {record.checkInTime || '-'}
+                                                </td>
+                                                <td className="p-3">
+                                                    <select
+                                                        value={record.present ? record.status : 'ABSENT'}
+                                                        onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
+                                                        disabled={!record.present || isUser}
+                                                        className={`w-full px-2 py-1 text-sm rounded border ${
+                                                            getAttendanceStatusColor(record.present, record.status)
+                                                        } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                    >
+                                                        <option value="ON_TIME">Đúng giờ</option>
+                                                        <option value="LATE">Đi muộn</option>
+                                                        <option value="ABSENT">Vắng</option>
+                                                    </select>
+                                                </td>
+                                                <td className="p-3">
+                                                    <input
+                                                        type="text"
+                                                        value={record.notes}
+                                                        onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
+                                                        disabled={isUser}
+                                                        placeholder="Ghi chú..."
+                                                        className={`w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                                                    />
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <div className="text-center py-8 text-gray-500">
+                                Không có học sinh nào trong lớp này
+                            </div>
+                        )
+                    ) : (
+                        <div className="text-center py-8 text-gray-500">
+                            Vui lòng chọn lớp để điểm danh
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {!isUser && (
+                <Modal
+                    isOpen={showModal}
+                    onClose={() => setShowModal(false)}
+                    title="Điểm danh thủ công"
+                >
+                    <ManualAttendanceForm
+                        students={students}
+                        onRecord={handleRecordAttendance}
+                        onCancel={() => setShowModal(false)}
+                    />
+                </Modal>
+            )}
+
+            {/* QR Camera Scanner Modal */}
+            {!isUser && (
+                <Modal
+                    isOpen={showQrScanner}
+                    onClose={() => {
+                        stopQrScanner();
+                        setShowQrScanner(false);
+                    }}
+                    title="Quét mã QR"
+                    size="lg"
+                >
+                    <div className="space-y-4">
+                        <div className="relative bg-black rounded-lg overflow-hidden" style={{minHeight: '300px'}}>
+                            <video
+                                ref={videoRef}
+                                autoPlay
+                                playsInline
+                                muted
+                                className="w-full h-auto"
+                                style={{maxHeight: '400px'}}
                             />
-                          </td>
-                          <td className="p-3 text-sm font-mono">
-                            {record.checkInTime || '-'}
-                          </td>
-                          <td className="p-3">
-                            <select
-                              value={record.present ? record.status : 'ABSENT'}
-                              onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
-                              disabled={!record.present || isUser}
-                              className={`w-full px-2 py-1 text-sm rounded border ${
-                                getAttendanceStatusColor(record.present, record.status)
-                              } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            >
-                              <option value="ON_TIME">Đúng giờ</option>
-                              <option value="LATE">Đi muộn</option>
-                              <option value="ABSENT">Vắng</option>
-                            </select>
-                          </td>
-                          <td className="p-3">
-                            <input
-                              type="text"
-                              value={record.notes}
-                              onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
-                              disabled={isUser}
-                              placeholder="Ghi chú..."
-                              className={`w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            <canvas ref={canvasRef} className="hidden"/>
+
+                            {/* Scan overlay */}
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                <div className="w-48 h-48 border-2 border-white rounded-lg opacity-50">
+                                    <div
+                                        className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-blue-500 -mt-1 -ml-1"></div>
+                                    <div
+                                        className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-blue-500 -mt-1 -mr-1"></div>
+                                    <div
+                                        className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-blue-500 -mb-1 -ml-1"></div>
+                                    <div
+                                        className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-blue-500 -mb-1 -mr-1"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2 justify-center">
+                            <Input
+                                value={qrInput}
+                                onChange={(e) => setQrInput(e.target.value)}
+                                placeholder="Nhập mã QR thủ công nếu cần"
+                                className="flex-1"
                             />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-8 text-gray-500">
-                Không có học sinh nào trong lớp này
-              </div>
-            )
-          ) : (
-            <div className="text-center py-8 text-gray-500">
-              Vui lòng chọn lớp để điểm danh
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                            <Button onClick={handleQrScan}>
+                                <QrCode className="w-4 h-4 mr-2"/>
+                                Xác nhận
+                            </Button>
+                        </div>
 
-      {!isUser && (
-        <Modal
-          isOpen={showModal}
-          onClose={() => setShowModal(false)}
-          title="Điểm danh thủ công"
-        >
-          <ManualAttendanceForm
-            students={students}
-            onRecord={handleRecordAttendance}
-            onCancel={() => setShowModal(false)}
-          />
-        </Modal>
-      )}
+                        <p className="text-sm text-gray-500 text-center">
+                            Đưa mã QR vào khung hình để quét tự động hoặc nhập thủ công
+                        </p>
+                    </div>
+                </Modal>
+            )}
 
-      {/* QR Camera Scanner Modal */}
-      {!isUser && (
-        <Modal
-          isOpen={showQrScanner}
-          onClose={() => { stopQrScanner(); setShowQrScanner(false); }}
-          title="Quét mã QR"
-          size="lg"
-        >
-          <div className="space-y-4">
-            <div className="relative bg-black rounded-lg overflow-hidden" style={{ minHeight: '300px' }}>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-auto"
-                style={{ maxHeight: '400px' }}
-              />
-              <canvas ref={canvasRef} className="hidden" />
+            {/* Confirmation Modal for QR Scan */}
+            {!isUser && scannedStudent && (
+                <Modal
+                    isOpen={showConfirmModal}
+                    onClose={() => {
+                        setShowConfirmModal(false);
+                        setScannedStudent(null);
+                    }}
+                    title="Xác Nhận Điểm Danh"
+                    size="md"
+                >
+                    <div className="space-y-4">
+                        <div className="bg-blue-50 p-4 rounded-lg">
+                            <h3 className="font-semibold text-lg mb-3">Thông tin học viên</h3>
+                            <div className="space-y-2">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Mã HV:</span>
+                                    <span className="font-medium">{scannedStudent.studentCode}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Tên Thánh:</span>
+                                    <span className="font-medium">{scannedStudent.christianName || '-'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Họ và tên:</span>
+                                    <span className="font-medium">{scannedStudent.fullName}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Ngày sinh:</span>
+                                    <span className="font-medium">{scannedStudent.dateOfBirth || '-'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Thời gian quét:</span>
+                                    <span
+                                        className="font-medium text-green-600">{scannedStudent.checkInTime || new Date().toLocaleTimeString('vi-VN')}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Trạng thái:</span>
+                                    <span className={`font-medium ${
+                                        scannedStudent.attendanceStatus === 'LATE' ? 'text-yellow-600' : 'text-green-600'
+                                    }`}>
+                                        {scannedStudent.attendanceStatus === 'LATE' ? '⚠️ Đi muộn' : '✅ Đúng giờ'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
 
-              {/* Scan overlay */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-48 h-48 border-2 border-white rounded-lg opacity-50">
-                  <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-blue-500 -mt-1 -ml-1"></div>
-                  <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-blue-500 -mt-1 -mr-1"></div>
-                  <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-blue-500 -mb-1 -ml-1"></div>
-                  <div className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-blue-500 -mb-1 -mr-1"></div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2 justify-center">
-              <Input
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-                placeholder="Nhập mã QR thủ công nếu cần"
-                className="flex-1"
-              />
-              <Button onClick={handleQrScan}>
-                <QrCode className="w-4 h-4 mr-2" />
-                Xác nhận
-              </Button>
-            </div>
-
-            <p className="text-sm text-gray-500 text-center">
-              Đưa mã QR vào khung hình để quét tự động hoặc nhập thủ công
-            </p>
-          </div>
-        </Modal>
-      )}
-
-      {/* Confirmation Modal for QR Scan */}
-      {!isUser && scannedStudent && (
-        <Modal
-          isOpen={showConfirmModal}
-          onClose={() => { setShowConfirmModal(false); setScannedStudent(null); }}
-          title="Xác Nhận Điểm Danh"
-          size="md"
-        >
-          <div className="space-y-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <h3 className="font-semibold text-lg mb-3">Thông tin học viên</h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Mã HV:</span>
-                  <span className="font-medium">{scannedStudent.studentCode}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Tên Thánh:</span>
-                  <span className="font-medium">{scannedStudent.christianName || '-'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Họ và tên:</span>
-                  <span className="font-medium">{scannedStudent.fullName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Ngày sinh:</span>
-                  <span className="font-medium">{scannedStudent.dateOfBirth || '-'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Thời gian quét:</span>
-                  <span className="font-medium text-green-600">{new Date().toLocaleTimeString('vi-VN')}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-3 justify-end">
-              <Button onClick={handleRejectAttendance} variant="outline">
-                <XCircle className="w-4 h-4 mr-2" />
-                Từ chối
-              </Button>
-              <Button onClick={handleConfirmAttendance} variant="primary">
-                <CheckCircle className="w-4 h-4 mr-2" />
-                Xác nhận điểm danh
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
+                        <div className="flex gap-3 justify-end">
+                            <Button onClick={handleRejectAttendance} variant="outline">
+                                <XCircle className="w-4 h-4 mr-2"/>
+                                Từ chối
+                            </Button>
+                            <Button onClick={handleConfirmAttendance} variant="primary">
+                                <CheckCircle className="w-4 h-4 mr-2"/>
+                                Xác nhận điểm danh
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
 };
 
 const ManualAttendanceForm: React.FC<{
-  students: Student[];
-  onRecord: (studentId: number, status: AttendanceStatus, notes?: string) => void;
-  onCancel: () => void;
-}> = ({ students, onRecord, onCancel }) => {
-  const [selectedStudentId, setSelectedStudentId] = useState<number>(0);
-  const [status, setStatus] = useState<AttendanceStatus>('PRESENT');
-  const [notes, setNotes] = useState('');
+    students: Student[];
+    onRecord: (studentId: number, status: AttendanceStatus, notes?: string) => void;
+    onCancel: () => void;
+}> = ({students, onRecord, onCancel}) => {
+    const [selectedStudentId, setSelectedStudentId] = useState<number>(0);
+    const [status, setStatus] = useState<AttendanceStatus>('PRESENT');
+    const [notes, setNotes] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (selectedStudentId === 0) {
-      return;
-    }
-    onRecord(selectedStudentId, status, notes);
-    setSelectedStudentId(0);
-    setStatus('PRESENT');
-    setNotes('');
-  };
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (selectedStudentId === 0) {
+            return;
+        }
+        onRecord(selectedStudentId, status, notes);
+        setSelectedStudentId(0);
+        setStatus('PRESENT');
+        setNotes('');
+    };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Học sinh</label>
-        <select
-          value={selectedStudentId}
-          onChange={(e) => setSelectedStudentId(parseInt(e.target.value))}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          required
-        >
-          <option value={0}>Chọn học sinh</option>
-          {students.map((student) => (
-            <option key={student.id} value={student.id}>
-              {student.studentCode} - {student.christianName ? `${student.christianName} - ` : ''}{student.fullName}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as AttendanceStatus)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          required
-        >
-          <option value="PRESENT">Có mặt</option>
-          <option value="ABSENT">Vắng mặt</option>
-          <option value="LATE">Đi muộn</option>
-          <option value="EXCUSED">Có phép</option>
-        </select>
-      </div>
-      <Input
-        label="Ghi chú"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        placeholder="Ghi chú (tùy chọn)"
-      />
-      <div className="flex gap-2 justify-end">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Hủy
-        </Button>
-        <Button type="submit">Điểm danh</Button>
-      </div>
-    </form>
-  );
+    return (
+        <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Học sinh</label>
+                <select
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(parseInt(e.target.value))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                >
+                    <option value={0}>Chọn học sinh</option>
+                    {students.map((student) => (
+                        <option key={student.id} value={student.id}>
+                            {student.studentCode} - {student.christianName ? `${student.christianName} - ` : ''}{student.fullName}
+                        </option>
+                    ))}
+                </select>
+            </div>
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái</label>
+                <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as AttendanceStatus)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                >
+                    <option value="PRESENT">Có mặt</option>
+                    <option value="ABSENT">Vắng mặt</option>
+                    <option value="LATE">Đi muộn</option>
+                    <option value="EXCUSED">Có phép</option>
+                </select>
+            </div>
+            <Input
+                label="Ghi chú"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Ghi chú (tùy chọn)"
+            />
+            <div className="flex gap-2 justify-end">
+                <Button type="button" variant="outline" onClick={onCancel}>
+                    Hủy
+                </Button>
+                <Button type="submit">Điểm danh</Button>
+            </div>
+        </form>
+    );
 };
 
 

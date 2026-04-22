@@ -17,11 +17,14 @@ import java.time.LocalTime;
 @AllArgsConstructor
 public class AttendanceConfig extends BaseEntity {
 
+    @Column(name = "day_of_week", nullable = false)
+    private Integer dayOfWeek = 0;    // Ngày trong tuần (0=Chủ nhật, 1=Thứ 2, ..., 6=Thứ 7)
+
     @Column(name = "start_time", nullable = false)
-    private LocalTime startTime;      // Giờ bắt đầu lớp học (VD: 08:00)
+    private LocalTime startTime;      // Giờ bắt đầu lớp học (VD: 07:30)
 
     @Column(name = "late_threshold", nullable = false)
-    private LocalTime lateThreshold;  // Sau giờ này là đi muộn (VD: 08:15)
+    private LocalTime lateThreshold;  // Sau giờ này là đi muộn (VD: 07:40)
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;  // Config có đang active không
@@ -35,12 +38,18 @@ public class AttendanceConfig extends BaseEntity {
     }
 
     public static class AttendanceConfigBuilder {
+        private Integer dayOfWeek = 0;
         private LocalTime startTime;
         private LocalTime lateThreshold;
         private Boolean isActive = true;
         private String description;
         private String createdBy;
         private String updatedBy;
+
+        public AttendanceConfigBuilder dayOfWeek(Integer dayOfWeek) {
+            this.dayOfWeek = dayOfWeek;
+            return this;
+        }
 
         public AttendanceConfigBuilder startTime(LocalTime startTime) {
             this.startTime = startTime;
@@ -74,6 +83,7 @@ public class AttendanceConfig extends BaseEntity {
 
         public AttendanceConfig build() {
             AttendanceConfig config = new AttendanceConfig();
+            config.dayOfWeek = this.dayOfWeek;
             config.startTime = this.startTime;
             config.lateThreshold = this.lateThreshold;
             config.isActive = this.isActive;

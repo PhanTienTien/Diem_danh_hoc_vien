@@ -4,13 +4,16 @@ import { classService } from '../services/classService';
 import { glvService } from '../services/glvService';
 import { attendanceService } from '../services/attendanceService';
 import { reportService } from '../services/reportService';
+import { attendanceConfigService, type AttendanceConfig } from '../services/attendanceConfigService';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { usePermissions } from '../hooks/usePermissions';
-import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText } from 'lucide-react';
+import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock } from 'lucide-react';
 import type { Student, Class, GLV } from '../types';
+
+const DAYS_OF_WEEK = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
 export const Dashboard: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -23,12 +26,22 @@ export const Dashboard: React.FC = () => {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
   const [isExporting, setIsExporting] = useState<'excel' | 'pdf' | null>(null);
+  const [unmarkedClasses, setUnmarkedClasses] = useState<Class[]>([]);
+  const [showAttendanceWarning, setShowAttendanceWarning] = useState(false);
+  const [attendanceConfig, setAttendanceConfig] = useState<AttendanceConfig | null>(null);
   const { showToast } = useToast();
-  const { isAdmin } = usePermissions();
+  const { isAdmin, isAdminOrQuanLy } = usePermissions();
 
   useEffect(() => {
     loadDashboardData();
+    loadAttendanceConfig();
   }, []);
+
+  useEffect(() => {
+    if (attendanceConfig) {
+      checkAndLoadUnmarkedClasses();
+    }
+  }, [attendanceConfig]);
 
   const loadDashboardData = async () => {
     setIsLoading(true);
@@ -59,6 +72,47 @@ export const Dashboard: React.FC = () => {
       console.error('Error loading dashboard data:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadAttendanceConfig = async () => {
+    try {
+      const response = await attendanceConfigService.getCurrentConfig();
+      if (response.success && response.data) {
+        setAttendanceConfig(response.data);
+      }
+    } catch (error) {
+      console.error('Error loading attendance config:', error);
+    }
+  };
+
+  const checkAndLoadUnmarkedClasses = async () => {
+    if (!attendanceConfig) return;
+
+    const now = new Date();
+    const currentDayOfWeek = now.getDay(); // 0=Sunday, 1=Monday, ..., 6=Saturday
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+
+    // Parse config times
+    const [startHour, startMinute] = attendanceConfig.startTime.split(':').map(Number);
+    const currentTimeInMinutes = hours * 60 + minutes;
+    const startTimeInMinutes = startHour * 60 + startMinute;
+
+    // Check if today is the configured day and current time is after start time
+    const isConfiguredDay = currentDayOfWeek === attendanceConfig.dayOfWeek;
+    const isAfterStartTime = currentTimeInMinutes >= startTimeInMinutes;
+
+    if (isConfiguredDay && isAfterStartTime) {
+      try {
+        const response = await classService.getClassesWithoutAttendanceForToday();
+        if (response.success) {
+          setUnmarkedClasses(response.data);
+          setShowAttendanceWarning(response.data.length > 0);
+        }
+      } catch (error) {
+        console.error('Error loading unmarked classes:', error);
+      }
     }
   };
 
@@ -148,6 +202,47 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="p-6">
       <h1 className="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
+
+      {showAttendanceWarning && unmarkedClasses.length > 0 && (
+        <Card className="mb-6 border-red-300 bg-red-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-red-700">
+              <AlertCircle className="w-5 h-5" />
+              Cảnh báo: Lớp học chưa điểm danh
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2 mb-3 text-red-600">
+              <Clock className="w-4 h-4" />
+              <span className="text-sm font-medium">
+                Hiện tại đã sau {attendanceConfig?.startTime || '7:30'} {DAYS_OF_WEEK[attendanceConfig?.dayOfWeek || 0]}, các lớp sau chưa điểm danh:
+              </span>
+            </div>
+            <div className="space-y-2">
+              {unmarkedClasses.map((cls) => (
+                <div
+                  key={cls.id}
+                  className="flex items-center justify-between p-3 bg-white rounded-lg border border-red-200"
+                >
+                  <div>
+                    <span className="font-medium text-gray-900">{cls.className}</span>
+                    <span className="text-sm text-gray-500 ml-2">(Niên khóa: {cls.academicYear})</span>
+                  </div>
+                  {isAdminOrQuanLy && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.location.href = `/attendance?classId=${cls.id}`}
+                    >
+                      Điểm danh ngay
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {isAdmin && (
         <Card className="mb-6">

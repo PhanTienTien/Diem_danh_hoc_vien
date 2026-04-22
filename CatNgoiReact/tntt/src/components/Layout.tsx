@@ -12,7 +12,8 @@ import {
   X,
   Eye,
   Shield,
-  BarChart3
+  BarChart3,
+  Settings
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { Modal } from './ui/Modal';
@@ -47,6 +48,7 @@ export const Layout: React.FC = () => {
     { path: '/glv', label: 'Danh sách Giáo Lý Viên', icon: UserCheck },
     { path: '/attendance', label: 'Điểm danh', icon: Calendar },
     { path: '/analytics', label: 'Phân tích Điểm danh', icon: BarChart3 },
+    ...(isAdmin || isQuanLyTNTT ? [{ path: '/settings', label: 'Cài đặt', icon: Settings }] : []),
   ];
 
   if (!isAuthenticated) {
