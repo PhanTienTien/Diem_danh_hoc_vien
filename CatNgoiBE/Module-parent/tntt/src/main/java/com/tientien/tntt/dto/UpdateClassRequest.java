@@ -23,6 +23,8 @@ public class UpdateClassRequest {
     private String description;
     
     private Long leaderGlvId;
+
+    private String leaderGlvEmail;
     
     // Manual getters and setters to bypass Lombok issues
     public String getClassName() {
@@ -79,5 +81,13 @@ public class UpdateClassRequest {
     
     public void setLeaderGlvId(Long leaderGlvId) {
         this.leaderGlvId = leaderGlvId;
+    }
+
+    public String getLeaderGlvEmail() {
+        return leaderGlvEmail;
+    }
+
+    public void setLeaderGlvEmail(String leaderGlvEmail) {
+        this.leaderGlvEmail = leaderGlvEmail;
     }
 }

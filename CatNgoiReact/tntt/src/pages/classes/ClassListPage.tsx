@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { classService } from '../../services/classService';
 import { useToast } from '../../components/ui/Toast';
@@ -176,7 +176,7 @@ export const ClassListPage: React.FC = () => {
                           {cls.leaderGlv ? (
                             <div className="flex flex-col">
                               <span className="font-medium text-blue-700">{cls.leaderGlv.christianName || ''} {cls.leaderGlv.fullName}</span>
-                              <span className="text-xs text-gray-500">{cls.leaderGlv.phoneNumber}</span>
+                              <span className="text-xs text-gray-500">{cls.leaderGlv.email}</span>
                             </div>
                           ) : (
                             <span className="text-gray-400">-</span>
@@ -268,14 +268,31 @@ const ClassForm: React.FC<{
   onCancel: () => void;
   readOnly?: boolean;
 }> = ({ classData, onSave, onCancel, readOnly }) => {
-  const [formData, setFormData] = useState<CreateClassRequest>(
-    classData || {
+  const [formData, setFormData] = useState<CreateClassRequest>({
+    className: classData?.className || '',
+    academicYear: classData?.academicYear || '',
+    gradeLevel: classData?.gradeLevel || 1,
+    leaderGlvEmail: classData?.leaderGlv?.email || '',
+  });
+
+  useEffect(() => {
+    if (classData) {
+      setFormData({
+        className: classData.className,
+        academicYear: classData.academicYear,
+        gradeLevel: classData.gradeLevel,
+        leaderGlvEmail: classData.leaderGlv?.email || '',
+      });
+      return;
+    }
+
+    setFormData({
       className: '',
       academicYear: '',
       gradeLevel: 1,
-      leaderGlvId: 0,
-    }
-  );
+      leaderGlvEmail: '',
+    });
+  }, [classData]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,11 +328,11 @@ const ClassForm: React.FC<{
         disabled={readOnly}
       />
       <Input
-        label="ID GLV Trưởng"
-        type="number"
-        value={formData.leaderGlvId || ''}
-        onChange={(e) => setFormData({ ...formData, leaderGlvId: parseInt(e.target.value) || 0 })}
-        placeholder="Nhập ID GLV trưởng (nếu có)"
+        label="Email GLV Trưởng"
+        type="email"
+        value={formData.leaderGlvEmail || ''}
+        onChange={(e) => setFormData({ ...formData, leaderGlvEmail: e.target.value })}
+        placeholder="Nhập email GLV trưởng (nếu có)"
         disabled={readOnly}
       />
       <div className="flex gap-2 justify-end">
@@ -352,7 +369,7 @@ const ClassView: React.FC<{
         <label className="text-sm font-medium text-gray-700">GLV Trưởng</label>
         <p className="mt-1 p-2 bg-gray-50 rounded border">
           {classData.leaderGlv ? (
-            <span>{classData.leaderGlv.christianName || ''} {classData.leaderGlv.fullName} ({classData.leaderGlv.phoneNumber})</span>
+            <span>{classData.leaderGlv.christianName || ''} {classData.leaderGlv.fullName} ({classData.leaderGlv.email})</span>
           ) : (
             <span className="text-gray-400">-</span>
           )}

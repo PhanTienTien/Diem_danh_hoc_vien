@@ -118,6 +118,7 @@ export interface Class {
     id: number;
     christianName: string;
     fullName: string;
+    email: string;
     phoneNumber: string;
   };
 }
@@ -126,7 +127,7 @@ export interface CreateClassRequest {
   className: string;
   academicYear: string;
   gradeLevel: number;
-  leaderGlvId: number;
+  leaderGlvEmail?: string;
 }
 
 // GLV Types
@@ -137,6 +138,7 @@ export interface GLV {
   id: number;
   christianName: string;
   fullName: string;
+  email: string;
   phoneNumber: string;
   position: TeacherPosition;
   responsibleClass: string;
@@ -147,6 +149,7 @@ export interface GLV {
 export interface CreateGlvRequest {
   christianName: string;
   fullName: string;
+  email: string;
   phoneNumber: string;
   position: TeacherPosition;
   responsibleClass: string;

@@ -96,11 +96,12 @@ CREATE TABLE IF NOT EXISTS glv (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     christian_name VARCHAR(100) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
     phone_number VARCHAR(20) NOT NULL UNIQUE,
     position ENUM('TRUONG_GLV', 'GLV', 'HUYNH_TRUONG', 'TRUONG_XU_DOAN') NOT NULL,
     responsible_class VARCHAR(100) NULL,
     responsible_subject VARCHAR(100) NULL,
-    is_leader BOOLEAN DEFAULT FALSE,
+    truong_nghanh ENUM('CHIEN', 'AU', 'THIEU', 'NGHIA') NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_by VARCHAR(50) NULL,
@@ -108,10 +109,11 @@ CREATE TABLE IF NOT EXISTS glv (
     is_deleted BOOLEAN DEFAULT FALSE,
     version BIGINT DEFAULT 0,
     
+    INDEX idx_glv_email (email),
     INDEX idx_glv_phone_number (phone_number),
     INDEX idx_glv_position (position),
     INDEX idx_glv_responsible_class (responsible_class),
-    INDEX idx_glv_is_leader (is_leader),
+    INDEX idx_glv_truong_nghanh (truong_nghanh),
     INDEX idx_glv_created_at (created_at)
 );
 
@@ -202,10 +204,10 @@ INSERT INTO students (student_code, qr_code, full_name, date_of_birth, parent_ph
 ('STU202401002', UUID(), 'Tran Thi B', '2011-03-20', '0912345679', 'parent2@email.com', '456 Street B', 'ACTIVE', CURDATE(), 'system', 'system'),
 ('STU202401003', UUID(), 'Le Van C', '2009-07-10', '0912345670', 'parent3@email.com', '789 Street C', 'ACTIVE', CURDATE(), 'system', 'system');
 
-INSERT INTO glv (christian_name, full_name, phone_number, position, responsible_class, responsible_subject, is_leader, created_by, updated_by) VALUES
-('Gioan', 'Nguyen Van A', '0912345678', 'TRUONG_GLV', 'Lop 1A', 'Giao Ly', TRUE, 'system', 'system'),
-('Maria', 'Tran Thi B', '0912345679', 'GLV', 'Lop 1A', 'Giao Ly', FALSE, 'system', 'system'),
-('Phaolo', 'Le Van C', '0912345670', 'TRUONG_GLV', 'Lop 2A', 'Giao Ly', TRUE, 'system', 'system');
+INSERT INTO glv (christian_name, full_name, email, phone_number, position, responsible_class, responsible_subject, truong_nghanh, created_by, updated_by) VALUES
+('Gioan', 'Nguyen Van A', 'admin@tntt.com', '0912345678', 'TRUONG_GLV', 'Lop 1A', 'Giao Ly', 'CHIEN', 'system', 'system'),
+('Maria', 'Tran Thi B', 'glv1@tntt.com', '0912345679', 'GLV', 'Lop 1A', 'Giao Ly', NULL, 'system', 'system'),
+('Phaolo', 'Le Van C', 'user1@tntt.com', '0912345670', 'TRUONG_GLV', 'Lop 2A', 'Giao Ly', 'THIEU', 'system', 'system');
 
 INSERT INTO enrollments (student_id, class_id, academic_year, created_by, updated_by) VALUES
 (1, 1, '2024-2025', 'system', 'system'),

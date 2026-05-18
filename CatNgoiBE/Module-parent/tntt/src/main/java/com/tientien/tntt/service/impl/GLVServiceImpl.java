@@ -38,15 +38,19 @@ public class GLVServiceImpl implements GLVService {
             if (glvRepository.findByPhoneNumber(request.getPhoneNumber()).isPresent()) {
                 throw new BusinessException(ErrorCode.PHONE_NUMBER_ALREADY_EXISTS);
             }
+            if (glvRepository.findByEmail(request.getEmail()).isPresent()) {
+                throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
+            }
             
             GLV glv = GLV.builder()
                     .christianName(request.getChristianName())
                     .fullName(request.getFullName())
+                    .email(request.getEmail())
                     .phoneNumber(request.getPhoneNumber())
                     .position(request.getPosition())
                     .responsibleClass(request.getResponsibleClass())
                     .responsibleSubject(request.getResponsibleSubject())
-                    .isLeader(request.getIsLeader() != null ? request.getIsLeader() : false)
+                    .truongNghanh(request.getTruongNghanh())
                     .createdBy(createdBy)
                     .build();
             
@@ -80,6 +84,13 @@ public class GLVServiceImpl implements GLVService {
             if (request.getFullName() != null) {
                 glv.setFullName(request.getFullName());
             }
+            if (request.getEmail() != null) {
+                if (!request.getEmail().equals(glv.getEmail()) &&
+                    glvRepository.findByEmail(request.getEmail()).isPresent()) {
+                    throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
+                }
+                glv.setEmail(request.getEmail());
+            }
             if (request.getPhoneNumber() != null) {
                 if (!request.getPhoneNumber().equals(glv.getPhoneNumber()) && 
                     glvRepository.findByPhoneNumber(request.getPhoneNumber()).isPresent()) {
@@ -96,9 +107,7 @@ public class GLVServiceImpl implements GLVService {
             if (request.getResponsibleSubject() != null) {
                 glv.setResponsibleSubject(request.getResponsibleSubject());
             }
-            if (request.getIsLeader() != null) {
-                glv.setIsLeader(request.getIsLeader());
-            }
+            glv.setTruongNghanh(request.getTruongNghanh());
             
             GLV updatedGLV = glvRepository.save(glv);
             log.info("GLV updated: {} - {}", updatedGLV.getChristianName(), updatedGLV.getFullName());
@@ -266,6 +275,7 @@ public class GLVServiceImpl implements GLVService {
     private void validateCreateGLVRequest(CreateGLVRequest request) {
         ValidatorUtil.validateNotBlank(request.getChristianName(), "Christian name");
         ValidatorUtil.validateNotBlank(request.getFullName(), "Full name");
+        ValidatorUtil.validateNotBlank(request.getEmail(), "Email");
         ValidatorUtil.validateNotBlank(request.getPhoneNumber(), "Phone number");
     }
 }

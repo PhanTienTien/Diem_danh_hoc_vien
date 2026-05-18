@@ -29,6 +29,7 @@ public class ClassDTO {
         private Long id;
         private String christianName;
         private String fullName;
+        private String email;
         private String phoneNumber;
     }
 }

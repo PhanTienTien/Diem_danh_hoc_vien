@@ -1,6 +1,7 @@
 package com.tientien.tntt.dto;
 
 import com.tientien.common.enums.TeacherPosition;
+import com.tientien.common.enums.TruongNghanh;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -13,6 +14,9 @@ public class CreateGLVRequest {
     
     @NotBlank(message = "Full name is required")
     private String fullName;
+
+    @NotBlank(message = "Email is required")
+    private String email;
     
     @NotBlank(message = "Phone number is required")
     private String phoneNumber;
@@ -24,9 +28,8 @@ public class CreateGLVRequest {
     
     private String responsibleSubject;
     
-    private Boolean isLeader;
+    private TruongNghanh truongNghanh;
     
-    // Manual getters and setters to bypass Lombok issues
     public String getChristianName() {
         return christianName;
     }
@@ -41,6 +44,14 @@ public class CreateGLVRequest {
     
     public void setFullName(String fullName) {
         this.fullName = fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
     
     public String getPhoneNumber() {
@@ -75,11 +86,11 @@ public class CreateGLVRequest {
         this.responsibleSubject = responsibleSubject;
     }
     
-    public Boolean getIsLeader() {
-        return isLeader;
+    public TruongNghanh getTruongNghanh() {
+        return truongNghanh;
     }
     
-    public void setIsLeader(Boolean isLeader) {
-        this.isLeader = isLeader;
+    public void setTruongNghanh(TruongNghanh truongNghanh) {
+        this.truongNghanh = truongNghanh;
     }
 }

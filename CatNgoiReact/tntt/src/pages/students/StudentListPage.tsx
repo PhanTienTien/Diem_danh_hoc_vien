@@ -25,8 +25,10 @@ export const StudentListPage: React.FC = () => {
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
   const [preselectedClass, setPreselectedClass] = useState<Class | null>(null);
   const { showToast } = useToast();
-  const { canCreate, canEdit, canDelete, isUser } = usePermissions();
+  const { canCreate, canEdit, canDelete, isUser, isGlv } = usePermissions();
   const location = useLocation();
+  const canManageStudents = canCreate || isGlv;
+  const canUpdateStudents = canEdit || isGlv;
 
   // Single effect for all data fetching to avoid double load on mount
   const debounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
@@ -35,13 +37,13 @@ export const StudentListPage: React.FC = () => {
 
     // Handle preselected class from navigation state (e.g., from ClassListPage)
     const navState = location.state as { preselectedClass?: Class } | null;
-    if (navState?.preselectedClass) {
+    if (navState?.preselectedClass && canManageStudents) {
       setPreselectedClass(navState.preselectedClass);
       setShowModal(true);
       // Clear the state so it doesn't reopen on refresh
       window.history.replaceState({}, document.title);
     }
-  }, [location.state]);
+  }, [canManageStudents, location.state]);
 
   // Auto-search with debounce when searchTerm/page/statusFilter changes
   useEffect(() => {
@@ -234,7 +236,7 @@ export const StudentListPage: React.FC = () => {
               <option value="GRADUATED">Đã tốt nghiệp</option>
               <option value="INACTIVE">Dừng hoạt động</option>
             </select>
-            {canCreate && (
+            {canManageStudents && (
               <Button onClick={() => { setEditingStudent(null); setShowModal(true); }}>
                 <Plus className="w-4 h-4 mr-2" />
                 Thêm mới
@@ -299,12 +301,20 @@ export const StudentListPage: React.FC = () => {
                               </Button>
                             ) : (
                               <>
-                                <Button size="sm" variant="outline" onClick={() => { setEditingStudent(student); setShowModal(true); }}>
-                                  <Edit className="w-4 h-4" />
-                                </Button>
-                                <Button size="sm" variant="danger" onClick={() => handleDelete(student.id)}>
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
+                                {canUpdateStudents ? (
+                                  <Button size="sm" variant="outline" onClick={() => { setEditingStudent(student); setShowModal(true); }}>
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                ) : (
+                                  <Button size="sm" variant="outline" onClick={() => { setViewingStudent(student); setShowModal(true); }}>
+                                    <Eye className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                {canDelete && (
+                                  <Button size="sm" variant="danger" onClick={() => handleDelete(student.id)}>
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                )}
                               </>
                             )}
                           </div>
@@ -357,7 +367,7 @@ export const StudentListPage: React.FC = () => {
             preselectedClass={preselectedClass}
             onSave={handleSave}
             onCancel={() => { setShowModal(false); setEditingStudent(null); setPreselectedClass(null); }}
-            readOnly={!canEdit && !!editingStudent}
+            readOnly={!canUpdateStudents && !!editingStudent}
           />
         )}
       </Modal>

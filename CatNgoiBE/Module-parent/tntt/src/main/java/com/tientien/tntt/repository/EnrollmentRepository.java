@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,4 +33,10 @@ public interface EnrollmentRepository extends BaseRepository<Enrollment> {
     @Query("SELECT e.student FROM Enrollment e WHERE e.classEntity.id = :classId AND e.academicYear = :academicYear")
     List<com.tientien.tntt.entity.Student> findStudentsByClassAndAcademicYear(@Param("classId") Long classId,
                                                                               @Param("academicYear") String academicYear);
+
+    @Query("SELECT COUNT(e) > 0 FROM Enrollment e WHERE e.student.id = :studentId AND e.classEntity.teacherId = :teacherId")
+    boolean existsByStudentIdAndTeacherId(@Param("studentId") Long studentId, @Param("teacherId") Long teacherId);
+
+    @Query("SELECT COUNT(e) > 0 FROM Enrollment e WHERE e.student.id = :studentId AND e.classEntity.id IN :classIds")
+    boolean existsByStudentIdAndClassIds(@Param("studentId") Long studentId, @Param("classIds") Collection<Long> classIds);
 }

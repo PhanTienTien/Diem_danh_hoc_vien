@@ -1,14 +1,13 @@
 package com.tientien.tntt.entity;
 
 import com.tientien.common.enums.TeacherPosition;
+import com.tientien.common.enums.TruongNghanh;
 import com.tientien.core.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.experimental.SuperBuilder;
 
 @Entity
 @Table(name = "glv")
@@ -23,6 +22,9 @@ public class GLV extends BaseEntity {
     
     @Column(name = "full_name", nullable = false)
     private String fullName;
+
+    @Column(name = "email", nullable = false, unique = true)
+    private String email;
     
     @Column(name = "phone_number", nullable = false)
     private String phoneNumber;
@@ -37,15 +39,14 @@ public class GLV extends BaseEntity {
     @Column(name = "responsible_subject")
     private String responsibleSubject;
     
-    @Column(name = "is_leader", nullable = false)
-    private Boolean isLeader = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "truong_nghanh")
+    private TruongNghanh truongNghanh;
     
-    // Manual builder method to bypass Lombok issues
     public static GLVBuilder builder() {
         return new GLVBuilder();
     }
     
-    // Manual getters and setters to bypass Lombok issues
     public String getChristianName() {
         return christianName;
     }
@@ -60,6 +61,14 @@ public class GLV extends BaseEntity {
     
     public void setFullName(String fullName) {
         this.fullName = fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
     
     public String getPhoneNumber() {
@@ -94,23 +103,23 @@ public class GLV extends BaseEntity {
         this.responsibleSubject = responsibleSubject;
     }
     
-    public Boolean getIsLeader() {
-        return isLeader;
+    public TruongNghanh getTruongNghanh() {
+        return truongNghanh;
     }
     
-    public void setIsLeader(Boolean isLeader) {
-        this.isLeader = isLeader;
+    public void setTruongNghanh(TruongNghanh truongNghanh) {
+        this.truongNghanh = truongNghanh;
     }
     
-    // Manual builder class
     public static class GLVBuilder {
         private String christianName;
         private String fullName;
+        private String email;
         private String phoneNumber;
         private TeacherPosition position;
         private String responsibleClass;
         private String responsibleSubject;
-        private Boolean isLeader = false;
+        private TruongNghanh truongNghanh;
         private String createdBy;
         
         public GLVBuilder christianName(String christianName) {
@@ -120,6 +129,11 @@ public class GLV extends BaseEntity {
         
         public GLVBuilder fullName(String fullName) {
             this.fullName = fullName;
+            return this;
+        }
+
+        public GLVBuilder email(String email) {
+            this.email = email;
             return this;
         }
         
@@ -143,8 +157,8 @@ public class GLV extends BaseEntity {
             return this;
         }
         
-        public GLVBuilder isLeader(Boolean isLeader) {
-            this.isLeader = isLeader;
+        public GLVBuilder truongNghanh(TruongNghanh truongNghanh) {
+            this.truongNghanh = truongNghanh;
             return this;
         }
         
@@ -157,11 +171,12 @@ public class GLV extends BaseEntity {
             GLV glv = new GLV();
             glv.christianName = this.christianName;
             glv.fullName = this.fullName;
+            glv.email = this.email;
             glv.phoneNumber = this.phoneNumber;
             glv.position = this.position;
             glv.responsibleClass = this.responsibleClass;
             glv.responsibleSubject = this.responsibleSubject;
-            glv.isLeader = this.isLeader != null ? this.isLeader : false;
+            glv.truongNghanh = this.truongNghanh;
             glv.createdBy = this.createdBy;
             return glv;
         }

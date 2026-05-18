@@ -15,10 +15,14 @@ import java.util.Optional;
 public interface ClassRepository extends BaseRepository<Class> {
     
     Optional<Class> findByClassNameAndAcademicYear(String className, String academicYear);
+
+    List<Class> findByClassName(String className);
     
     List<Class> findByAcademicYear(String academicYear);
     
     List<Class> findByGradeLevelAndAcademicYear(Integer gradeLevel, String academicYear);
+
+    List<Class> findByTeacherId(Long teacherId);
     
     @Query("SELECT c FROM Class c WHERE " +
            "(:academicYear IS NULL OR c.academicYear = :academicYear) AND " +
@@ -29,6 +33,17 @@ public interface ClassRepository extends BaseRepository<Class> {
                               @Param("gradeLevel") Integer gradeLevel,
                               @Param("keyword") String keyword,
                               Pageable pageable);
+
+    @Query("SELECT c FROM Class c WHERE c.teacherId = :teacherId AND " +
+           "(:academicYear IS NULL OR c.academicYear = :academicYear) AND " +
+           "(:gradeLevel IS NULL OR c.gradeLevel = :gradeLevel) AND " +
+           "(:keyword IS NULL OR :keyword = '' OR " +
+           "LOWER(c.className) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<Class> searchClassesByTeacherId(@Param("teacherId") Long teacherId,
+                                         @Param("academicYear") String academicYear,
+                                         @Param("gradeLevel") Integer gradeLevel,
+                                         @Param("keyword") String keyword,
+                                         Pageable pageable);
     
     List<Class> findByLeaderGlvId(Long leaderGlvId);
 }

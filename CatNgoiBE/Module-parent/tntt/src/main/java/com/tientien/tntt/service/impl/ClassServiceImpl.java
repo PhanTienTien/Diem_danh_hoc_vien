@@ -1,5 +1,8 @@
 package com.tientien.tntt.service.impl;
 
+import com.tientien.auth.entity.User;
+import com.tientien.auth.repository.UserRepository;
+import com.tientien.common.enums.Role;
 import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
 import com.tientien.common.response.ApiResponse;
@@ -24,14 +27,19 @@ import com.tientien.tntt.service.ClassService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,6 +51,7 @@ public class ClassServiceImpl implements ClassService {
     private final EnrollmentRepository enrollmentRepository;
     private final AttendanceRepository attendanceRepository;
     private final ClassAttendanceSummaryRepository summaryRepository;
+    private final UserRepository userRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassServiceImpl.class);
@@ -63,7 +72,7 @@ public class ClassServiceImpl implements ClassService {
                     .academicYear(request.getAcademicYear())
                     .maxStudents(request.getMaxStudents())
                     .description(request.getDescription())
-                    .leaderGlvId(request.getLeaderGlvId())
+                    .leaderGlvId(resolveLeaderGlvId(request.getLeaderGlvId(), request.getLeaderGlvEmail()))
                     .createdBy(createdBy)
                     .build();
             
@@ -106,7 +115,10 @@ public class ClassServiceImpl implements ClassService {
             if (request.getDescription() != null) {
                 classEntity.setDescription(request.getDescription());
             }
-            if (request.getLeaderGlvId() != null) {
+            if (request.getLeaderGlvEmail() != null) {
+                String email = request.getLeaderGlvEmail().trim();
+                classEntity.setLeaderGlvId(email.isEmpty() ? null : resolveLeaderGlvIdFromEmail(email));
+            } else if (request.getLeaderGlvId() != null) {
                 classEntity.setLeaderGlvId(request.getLeaderGlvId());
             }
             
@@ -156,6 +168,7 @@ public class ClassServiceImpl implements ClassService {
         try {
             Class classEntity = classRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            validateTeacherAccessToClass(classEntity);
             log.info("Fetched class: {} - {}", classEntity.getClassName(), classEntity.getAcademicYear());
 
             ClassDTO classDTO = convertToDTO(classEntity);
@@ -176,7 +189,25 @@ public class ClassServiceImpl implements ClassService {
     @Override
     public ResponseEntity<ApiResponse<Page<ClassDTO>>> searchClasses(String academicYear, Integer gradeLevel, String keyword, Pageable pageable) {
         try {
-            Page<Class> classes = classRepository.searchClasses(academicYear, gradeLevel, keyword, pageable);
+            User currentUser = getCurrentUser();
+            Page<Class> classes;
+            if (currentUser != null && currentUser.getRole() == Role.GLV) {
+                Set<Long> managedClassIds = getManagedClassIds(currentUser);
+                if (managedClassIds.isEmpty()) {
+                    classes = Page.empty(pageable);
+                } else {
+                    List<Class> filteredClasses = classRepository.searchClasses(academicYear, gradeLevel, keyword, Pageable.unpaged())
+                            .stream()
+                            .filter(classEntity -> managedClassIds.contains(classEntity.getId()))
+                            .collect(Collectors.toList());
+                    int start = (int) pageable.getOffset();
+                    int end = Math.min(start + pageable.getPageSize(), filteredClasses.size());
+                    List<Class> pageContent = start >= filteredClasses.size() ? List.of() : filteredClasses.subList(start, end);
+                    classes = new PageImpl<>(pageContent, pageable, filteredClasses.size());
+                }
+            } else {
+                classes = classRepository.searchClasses(academicYear, gradeLevel, keyword, pageable);
+            }
             Page<ClassDTO> classDTOs = classes.map(this::convertToDTO);
             log.info("Search completed with {} results", classDTOs.getTotalElements());
 
@@ -199,6 +230,19 @@ public class ClassServiceImpl implements ClassService {
         }
     }
 
+    private Long resolveLeaderGlvId(Long leaderGlvId, String leaderGlvEmail) {
+        if (leaderGlvEmail != null && !leaderGlvEmail.trim().isEmpty()) {
+            return resolveLeaderGlvIdFromEmail(leaderGlvEmail.trim());
+        }
+        return leaderGlvId;
+    }
+
+    private Long resolveLeaderGlvIdFromEmail(String email) {
+        return glvRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.GLV_NOT_FOUND))
+                .getId();
+    }
+
     private ClassDTO convertToDTO(Class classEntity) {
         ClassDTO.GlvInfoDTO leaderGlv = null;
         if (classEntity.getLeaderGlvId() != null) {
@@ -208,6 +252,7 @@ public class ClassServiceImpl implements ClassService {
                         .id(glv.getId())
                         .christianName(glv.getChristianName())
                         .fullName(glv.getFullName())
+                        .email(glv.getEmail())
                         .phoneNumber(glv.getPhoneNumber())
                         .build();
             }
@@ -231,6 +276,7 @@ public class ClassServiceImpl implements ClassService {
         try {
             Class classEntity = classRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            validateTeacherAccessToClass(classEntity);
             
             // Default to current month if dates not provided
             if (startDate == null) {
@@ -303,8 +349,18 @@ public class ClassServiceImpl implements ClassService {
         try {
             LocalDate today = LocalDate.now();
 
-            // Get all classes
-            List<Class> allClasses = classRepository.findAll();
+            User currentUser = getCurrentUser();
+            List<Class> allClasses;
+            if (currentUser != null && currentUser.getRole() == Role.GLV) {
+                Set<Long> managedClassIds = getManagedClassIds(currentUser);
+                allClasses = managedClassIds.isEmpty()
+                        ? List.of()
+                        : classRepository.findAll().stream()
+                                .filter(classEntity -> managedClassIds.contains(classEntity.getId()))
+                                .collect(Collectors.toList());
+            } else {
+                allClasses = classRepository.findAll();
+            }
 
             // Filter classes that don't have attendance summary for today
             List<ClassDTO> classesWithoutAttendance = allClasses.stream()
@@ -325,5 +381,39 @@ public class ClassServiceImpl implements ClassService {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch classes without attendance"));
         }
+    }
+
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getName() == null) {
+            return null;
+        }
+        return userRepository.findByUsername(authentication.getName()).orElse(null);
+    }
+
+    private void validateTeacherAccessToClass(Class classEntity) {
+        User currentUser = getCurrentUser();
+        if (currentUser != null && currentUser.getRole() == Role.GLV &&
+                !getManagedClassIds(currentUser).contains(classEntity.getId())) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_PERMISSIONS, "GLV can only access assigned classes");
+        }
+    }
+
+    private Set<Long> getManagedClassIds(User currentUser) {
+        Set<Long> managedClassIds = new HashSet<>();
+        managedClassIds.addAll(classRepository.findByTeacherId(currentUser.getId()).stream()
+                .map(Class::getId)
+                .collect(Collectors.toSet()));
+
+        glvRepository.findByEmail(currentUser.getEmail())
+                .map(GLV::getResponsibleClass)
+                .filter(className -> className != null && !className.isBlank())
+                .ifPresent(className -> managedClassIds.addAll(
+                        classRepository.findByClassName(className).stream()
+                                .map(Class::getId)
+                                .collect(Collectors.toSet())
+                ));
+
+        return managedClassIds;
     }
 }

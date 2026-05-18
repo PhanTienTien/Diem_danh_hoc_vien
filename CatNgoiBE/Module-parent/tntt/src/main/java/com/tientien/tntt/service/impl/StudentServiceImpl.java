@@ -1,5 +1,8 @@
 package com.tientien.tntt.service.impl;
 
+import com.tientien.auth.entity.User;
+import com.tientien.auth.repository.UserRepository;
+import com.tientien.common.enums.Role;
 import com.tientien.common.enums.StudentStatus;
 import com.tientien.common.exception.BusinessException;
 import com.tientien.common.exception.ErrorCode;
@@ -13,10 +16,12 @@ import com.tientien.tntt.entity.Attendance;
 import com.tientien.tntt.entity.Attendance.AttendanceStatus;
 import com.tientien.tntt.entity.Class;
 import com.tientien.tntt.entity.Enrollment;
+import com.tientien.tntt.entity.GLV;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.repository.AttendanceRepository;
 import com.tientien.tntt.repository.ClassRepository;
 import com.tientien.tntt.repository.EnrollmentRepository;
+import com.tientien.tntt.repository.GLVRepository;
 import com.tientien.tntt.repository.StudentRepository;
 import com.tientien.tntt.service.StudentService;
 import lombok.RequiredArgsConstructor;
@@ -24,12 +29,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -41,6 +50,8 @@ public class StudentServiceImpl implements StudentService {
     private final EnrollmentRepository enrollmentRepository;
     private final ClassRepository classRepository;
     private final AttendanceRepository attendanceRepository;
+    private final GLVRepository glvRepository;
+    private final UserRepository userRepository;
     
     // Manual log variable to bypass @Slf4 issue
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(StudentServiceImpl.class);
@@ -77,6 +88,7 @@ public class StudentServiceImpl implements StudentService {
             if (request.getClassId() != null) {
                 Class classEntity = classRepository.findById(request.getClassId())
                         .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND, "Class not found"));
+                validateTeacherAccessToClass(classEntity);
                 
                 String academicYear = request.getAcademicYear();
                 if (academicYear == null || academicYear.isEmpty()) {
@@ -116,6 +128,7 @@ public class StudentServiceImpl implements StudentService {
         try {
             Student student = studentRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+            validateTeacherAccessToStudent(student.getId());
             
             if (request.getStudentCode() != null) {
                 // Check if new student code is different and not already used by another student
@@ -190,6 +203,7 @@ public class StudentServiceImpl implements StudentService {
         try {
             Student student = studentRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+            validateTeacherAccessToStudent(student.getId());
             log.info("Fetched student: {}", student.getStudentCode());
             
             return ResponseEntity.ok()
@@ -211,6 +225,7 @@ public class StudentServiceImpl implements StudentService {
         try {
             Student student = studentRepository.findByStudentCode(studentCode)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+            validateTeacherAccessToStudent(student.getId());
             log.info("Fetched student by code: {}", student.getStudentCode());
             
             return ResponseEntity.ok()
@@ -232,6 +247,7 @@ public class StudentServiceImpl implements StudentService {
         try {
             Student student = studentRepository.findByQrCode(qrCode)
                     .orElseThrow(() -> new BusinessException(ErrorCode.QR_CODE_INVALID));
+            validateTeacherAccessToStudent(student.getId());
             log.info("Fetched student by QR code: {}", student.getStudentCode());
             
             return ResponseEntity.ok()
@@ -251,8 +267,14 @@ public class StudentServiceImpl implements StudentService {
     @Override
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(StudentStatus status, Pageable pageable) {
         try {
+            User currentUser = getCurrentUser();
             Page<Student> students;
-            if (status != null) {
+            if (currentUser != null && currentUser.getRole() == Role.GLV) {
+                Set<Long> managedClassIds = getManagedClassIds(currentUser);
+                students = managedClassIds.isEmpty()
+                        ? Page.empty(pageable)
+                        : studentRepository.findByClassIdsAndStatus(managedClassIds, status, pageable);
+            } else if (status != null) {
                 students = studentRepository.findByStatus(status, pageable);
             } else {
                 students = studentRepository.findAll(pageable);
@@ -274,7 +296,16 @@ public class StudentServiceImpl implements StudentService {
     @Override
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable) {
         try {
-            Page<Student> students = studentRepository.searchStudents(keyword, status, pageable);
+            User currentUser = getCurrentUser();
+            Page<Student> students;
+            if (currentUser != null && currentUser.getRole() == Role.GLV) {
+                Set<Long> managedClassIds = getManagedClassIds(currentUser);
+                students = managedClassIds.isEmpty()
+                        ? Page.empty(pageable)
+                        : studentRepository.searchStudentsByClassIds(managedClassIds, keyword, status, pageable);
+            } else {
+                students = studentRepository.searchStudents(keyword, status, pageable);
+            }
             Page<StudentDTO> studentDTOs = students.map(this::convertToDTO);
             log.info("Search completed with {} results", studentDTOs.getTotalElements());
             
@@ -291,9 +322,9 @@ public class StudentServiceImpl implements StudentService {
     @Override
     public ResponseEntity<ApiResponse<List<StudentDTO>>> getStudentsByClass(Long classId, String academicYear) {
         try {
-            // Verify class exists
-            classRepository.findById(classId)
+            Class classEntity = classRepository.findById(classId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            validateTeacherAccessToClass(classEntity);
 
             List<Enrollment> enrollments;
             if (academicYear != null && !academicYear.isEmpty()) {
@@ -393,6 +424,7 @@ public class StudentServiceImpl implements StudentService {
         try {
             Student student = studentRepository.findById(id)
                     .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+            validateTeacherAccessToStudent(student.getId());
             
             // Default to current month if dates not provided
             if (startDate == null) {
@@ -435,5 +467,47 @@ public class StudentServiceImpl implements StudentService {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch attendance rate"));
         }
+    }
+
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getName() == null) {
+            return null;
+        }
+        return userRepository.findByUsername(authentication.getName()).orElse(null);
+    }
+
+    private void validateTeacherAccessToClass(Class classEntity) {
+        User currentUser = getCurrentUser();
+        if (currentUser != null && currentUser.getRole() == Role.GLV &&
+                !getManagedClassIds(currentUser).contains(classEntity.getId())) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_PERMISSIONS, "GLV can only manage students in assigned classes");
+        }
+    }
+
+    private void validateTeacherAccessToStudent(Long studentId) {
+        User currentUser = getCurrentUser();
+        if (currentUser != null && currentUser.getRole() == Role.GLV &&
+                !enrollmentRepository.existsByStudentIdAndClassIds(studentId, getManagedClassIds(currentUser))) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_PERMISSIONS, "GLV can only manage students in assigned classes");
+        }
+    }
+
+    private Set<Long> getManagedClassIds(User currentUser) {
+        Set<Long> managedClassIds = new HashSet<>();
+        managedClassIds.addAll(classRepository.findByTeacherId(currentUser.getId()).stream()
+                .map(Class::getId)
+                .collect(Collectors.toSet()));
+
+        glvRepository.findByEmail(currentUser.getEmail())
+                .map(GLV::getResponsibleClass)
+                .filter(className -> className != null && !className.isBlank())
+                .ifPresent(className -> managedClassIds.addAll(
+                        classRepository.findByClassName(className).stream()
+                                .map(Class::getId)
+                                .collect(Collectors.toSet())
+                ));
+
+        return managedClassIds;
     }
 }

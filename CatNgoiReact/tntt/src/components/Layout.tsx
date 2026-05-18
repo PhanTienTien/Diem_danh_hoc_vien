@@ -43,7 +43,7 @@ export const Layout: React.FC = () => {
   const menuItems = [
     ...(isAdmin || isQuanLyTNTT ? [{ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(isAdmin ? [{ path: '/users', label: 'Quản lý Người dùng', icon: Shield }] : []),
-    ...(isAdmin || isQuanLyTNTT ? [{ path: '/students', label: 'Danh sách Học sinh', icon: Users }] : []),
+    ...(isAdmin || isQuanLyTNTT || user?.role === 'GLV' ? [{ path: '/students', label: 'Danh sách Học sinh', icon: Users }] : []),
     { path: '/classes', label: 'Danh sách Lớp học', icon: GraduationCap },
     { path: '/glv', label: 'Danh sách Giáo Lý Viên', icon: UserCheck },
     { path: '/attendance', label: 'Điểm danh', icon: Calendar },

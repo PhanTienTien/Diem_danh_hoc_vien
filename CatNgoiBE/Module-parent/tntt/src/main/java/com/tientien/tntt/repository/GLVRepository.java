@@ -16,6 +16,8 @@ import java.util.Optional;
 public interface GLVRepository extends BaseRepository<GLV> {
     
     Optional<GLV> findByPhoneNumber(String phoneNumber);
+
+    Optional<GLV> findByEmail(String email);
     
     List<GLV> findByPosition(TeacherPosition position);
     
@@ -23,16 +25,16 @@ public interface GLVRepository extends BaseRepository<GLV> {
     
     List<GLV> findByResponsibleSubject(String responsibleSubject);
     
-    @Query("SELECT g FROM GLV g WHERE g.responsibleClass = :className AND g.isLeader = true")
+    @Query("SELECT g FROM GLV g WHERE g.responsibleClass = :className AND g.truongNghanh IS NOT NULL")
     Optional<GLV> findLeaderByClass(@Param("className") String className);
     
     @Query("SELECT g FROM GLV g WHERE g.responsibleClass = :className")
     List<GLV> findByClass(@Param("className") String className);
     
-    @Query("SELECT g FROM GLV g WHERE g.isLeader = true")
+    @Query("SELECT g FROM GLV g WHERE g.truongNghanh IS NOT NULL")
     List<GLV> findAllLeaders();
     
-    @Query("SELECT g FROM GLV g WHERE g.fullName LIKE %:keyword% OR g.christianName LIKE %:keyword%")
+    @Query("SELECT g FROM GLV g WHERE g.fullName LIKE %:keyword% OR g.christianName LIKE %:keyword% OR g.email LIKE %:keyword%")
     List<GLV> searchGLV(@Param("keyword") String keyword);
     
     Page<GLV> findAll(Pageable pageable);
