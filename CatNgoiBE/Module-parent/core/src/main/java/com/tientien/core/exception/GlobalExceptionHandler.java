@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
         
         ApiResponse<Object> response = ApiResponse.error(
             "AUTHENTICATION_FAILED",
-            "Authentication failed: " + ex.getMessage()
+            "Authentication failed"
         );
         
         return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
@@ -167,18 +167,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleGenericException(
             Exception ex, WebRequest request) {
 
-        log.error("Unexpected error occurred: {}", ex.getMessage(), ex);
-
-        String errorMessage = ex.getMessage();
-        if (errorMessage == null || errorMessage.isEmpty()) {
-            errorMessage = "An unexpected error occurred. Please try again later.";
-        }
+        log.error("Unexpected error occurred", ex);
 
         ApiResponse<Object> response = ApiResponse.error(
             "INTERNAL_SERVER_ERROR",
-            errorMessage
+            "An unexpected error occurred. Please try again later."
         );
 
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }
+

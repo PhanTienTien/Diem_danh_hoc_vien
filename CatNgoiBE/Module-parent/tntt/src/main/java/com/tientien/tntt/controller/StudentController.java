@@ -9,6 +9,8 @@ import com.tientien.tntt.dto.UpdateStudentRequest;
 import com.tientien.tntt.entity.Student;
 import com.tientien.tntt.service.StudentService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -17,11 +19,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
 @Slf4j
+@Validated
 @RestController
 @RequestMapping("/api/students")
 @RequiredArgsConstructor
@@ -61,8 +65,8 @@ public class StudentController {
     @GetMapping
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(
             @RequestParam(required = false) StudentStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         
         Pageable pageable = PageRequest.of(page, size);
         return studentService.getStudents(status, pageable);
@@ -72,8 +76,8 @@ public class StudentController {
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) StudentStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         
         Pageable pageable = PageRequest.of(page, size);
         return studentService.searchStudents(keyword, status, pageable);

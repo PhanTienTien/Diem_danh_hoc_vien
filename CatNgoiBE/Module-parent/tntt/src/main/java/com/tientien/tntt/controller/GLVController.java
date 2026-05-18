@@ -7,16 +7,20 @@ import com.tientien.tntt.dto.UpdateGLVRequest;
 import com.tientien.tntt.entity.GLV;
 import com.tientien.tntt.service.GLVService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Validated
 @RestController
 @RequestMapping("/api/glv")
 @RequiredArgsConstructor
@@ -70,8 +74,8 @@ public class GLVController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getAllGLVs(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Pageable pageable = PageRequest.of(page, size);
         return glvService.getAllGLVs(pageable);
     }

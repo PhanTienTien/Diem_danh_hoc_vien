@@ -10,6 +10,8 @@ import com.tientien.tntt.entity.GLV;
 import com.tientien.tntt.service.ClassService;
 import com.tientien.tntt.service.GLVService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -17,11 +19,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 
+@Validated
 @RestController
 @RequestMapping("/api/classes")
 @RequiredArgsConstructor
@@ -82,8 +86,8 @@ public class ClassController {
     public ResponseEntity<ApiResponse<Page<ClassDTO>>> getClasses(
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer gradeLevel,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Pageable pageable = PageRequest.of(page, size);
         return classService.searchClasses(academicYear, gradeLevel, null, pageable);
     }
@@ -93,8 +97,8 @@ public class ClassController {
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer gradeLevel,
             @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Pageable pageable = PageRequest.of(page, size);
         return classService.searchClasses(academicYear, gradeLevel, keyword, pageable);
     }

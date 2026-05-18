@@ -103,13 +103,6 @@
                 <version>${spring-boot.version}</version>
             </dependency>
             
-            <!-- Database -->
-            <dependency>
-                <groupId>mysql</groupId>
-                <artifactId>mysql-connector-java</artifactId>
-                <version>8.0.33</version>
-            </dependency>
-            
             <!-- Environment Variables -->
             <dependency>
                 <groupId>io.github.cdimascio</groupId>

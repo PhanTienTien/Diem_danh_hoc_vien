@@ -96,9 +96,9 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             log.error("Business error during login: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error during login: {}", e.getMessage(), e);
+            log.error("Unexpected error during login", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Login failed"));
         }
@@ -129,19 +129,19 @@ public class AuthServiceImpl implements AuthService {
             userRepository.save(user);
             
             // Generate and send OTP
-            String otp = otpService.sendOtpForRegistrationWithDb(email, user.getId());
+            otpService.sendOtpForRegistration(email, String.valueOf(user.getId()));
             
-            log.info("Registration initiated for email: {}, OTP stored in DB for testing", email);
+            log.info("Registration initiated for email: {}", email);
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("OTP sent to your email for verification. Check DB for OTP if testing.", "OTP sent"));
+                    .body(ApiResponse.success("OTP sent to your email for verification.", "OTP sent"));
                     
         } catch (BusinessException e) {
             log.error("Business error during registration: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error during registration: {}", e.getMessage(), e);
+            log.error("Unexpected error during registration", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Registration failed"));
         }
@@ -155,15 +155,15 @@ public class AuthServiceImpl implements AuthService {
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
             
-            // Verify OTP from DB
-            otpService.verifyOtpFromDb(user, otp);
+            otpService.verifyOtp(email, otp);
             
-            // Activate user
             user.setStatus(UserStatus.ACTIVE);
             user.setEmailVerified(true);
             user.setOtpSecret(null);
             user.setOtpExpiresAt(null);
             userRepository.save(user);
+            
+            otpService.cleanupAfterVerification(email);
             
             log.info("User activated successfully: {}", user.getUsername());
             
@@ -173,9 +173,9 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             log.error("Business error during OTP verification: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error during OTP verification: {}", e.getMessage(), e);
+            log.error("Unexpected error during OTP verification", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "OTP verification failed"));
         }
@@ -192,20 +192,19 @@ public class AuthServiceImpl implements AuthService {
                 throw new BusinessException(ErrorCode.INVALID_REQUEST);
             }
             
-            // Generate new OTP and store in DB
-            String otp = otpService.sendOtpForRegistrationWithDb(email, user.getId());
+            otpService.sendOtpForRegistration(email, String.valueOf(user.getId()));
             
-            log.info("OTP resent to email: {}, check DB for OTP", email);
+            log.info("OTP resent to email: {}", email);
             
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("OTP resent. Check DB for OTP if testing.", "OTP resent"));
+                    .body(ApiResponse.success("OTP sent to your email for verification.", "OTP resent"));
                     
         } catch (BusinessException e) {
             log.error("Business error while resending OTP: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error while resending OTP: {}", e.getMessage(), e);
+            log.error("Unexpected error while resending OTP", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to resend OTP"));
         }
@@ -248,9 +247,9 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             log.error("Business error while refreshing token: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error while refreshing token: {}", e.getMessage(), e);
+            log.error("Unexpected error while refreshing token", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Token refresh failed"));
         }
@@ -274,7 +273,7 @@ public class AuthServiceImpl implements AuthService {
                     .body(ApiResponse.success("Logout successful", "Logged out"));
                     
         } catch (Exception e) {
-            log.error("Error during logout: {}", e.getMessage(), e);
+            log.error("Error during logout", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Logout failed"));
         }
@@ -320,11 +319,11 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             log.error("Business error while creating user: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error while creating user: {}", e.getMessage(), e);
+            log.error("Unexpected error while creating user", e);
             return ResponseEntity.internalServerError()
-                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), e.getMessage()));
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "User creation failed"));
         }
     }
     
@@ -350,9 +349,9 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             log.error("Business error while changing password: {}", e.getMessage());
             return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+                    .body(ApiResponse.error(e.getErrorCode().getCode(), e.getMessage()));
         } catch (Exception e) {
-            log.error("Unexpected error while changing password: {}", e.getMessage(), e);
+            log.error("Unexpected error while changing password", e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Password change failed"));
         }
