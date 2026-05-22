@@ -155,6 +155,41 @@ CREATE TABLE attendance_config (
                                    updated_by VARCHAR(255)
 );
 
+CREATE TABLE attendance_warnings (
+                                     id BIGINT PRIMARY KEY AUTO_INCREMENT,
+
+                                     student_id BIGINT NOT NULL,
+
+                                     level VARCHAR(50) NOT NULL,
+
+                                     reason VARCHAR(500) NOT NULL,
+
+                                     warning_date DATE NOT NULL,
+
+                                     acknowledged BOOLEAN DEFAULT FALSE,
+
+                                     acknowledged_by VARCHAR(255),
+
+                                     acknowledged_at DATETIME,
+
+                                     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+                                     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                         ON UPDATE CURRENT_TIMESTAMP,
+
+                                     created_by VARCHAR(255),
+
+                                     updated_by VARCHAR(255),
+
+                                     is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+
+                                     version BIGINT DEFAULT 0,
+
+                                     CONSTRAINT fk_attendance_warning_student
+                                         FOREIGN KEY (student_id)
+                                             REFERENCES students(id)
+);
+
 -- Enrollments table (from tntt module)
 CREATE TABLE IF NOT EXISTS enrollments (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
