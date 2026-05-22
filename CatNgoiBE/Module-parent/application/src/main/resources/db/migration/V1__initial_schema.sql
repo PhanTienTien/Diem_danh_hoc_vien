@@ -131,23 +131,28 @@ CREATE TABLE IF NOT EXISTS attendance (
 );
 
 CREATE TABLE attendance_config (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                                   id BIGINT PRIMARY KEY AUTO_INCREMENT,
 
-    day_of_week INT NOT NULL,
-    start_time TIME NOT NULL,
-    late_threshold TIME NOT NULL,
+                                   day_of_week INT NOT NULL,
+                                   start_time TIME NOT NULL,
+                                   late_threshold TIME NOT NULL,
 
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                                   is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
-    description VARCHAR(255),
-    deleted BOOLEAN NOT NULL DEFAULT FALSE,
-    version BIGINT DEFAULT 0,
+                                   description VARCHAR(255),
 
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
 
-    created_by VARCHAR(255),
-    updated_by VARCHAR(255)
+                                   version BIGINT DEFAULT 0,
+
+                                   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+                                   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                       ON UPDATE CURRENT_TIMESTAMP,
+
+                                   created_by VARCHAR(255),
+
+                                   updated_by VARCHAR(255)
 );
 
 -- Enrollments table (from tntt module)
