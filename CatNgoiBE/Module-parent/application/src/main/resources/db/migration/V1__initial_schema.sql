@@ -130,6 +130,26 @@ CREATE TABLE IF NOT EXISTS attendance (
     UNIQUE KEY uk_attendance_student_date (student_id, attendance_date)
 );
 
+CREATE TABLE attendance_config (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+
+    day_of_week INT NOT NULL,
+    start_time TIME NOT NULL,
+    late_threshold TIME NOT NULL,
+
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    description VARCHAR(255),
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    version BIGINT DEFAULT 0,
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(255),
+    updated_by VARCHAR(255)
+);
+
 -- Enrollments table (from tntt module)
 CREATE TABLE IF NOT EXISTS enrollments (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
