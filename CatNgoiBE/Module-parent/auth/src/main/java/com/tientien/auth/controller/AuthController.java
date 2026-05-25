@@ -22,38 +22,45 @@ public class AuthController {
     
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+        LoginResponse response = authService.login(request);
+        return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
     
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody RegisterRequest request) {
-        return authService.register(request.getEmail(), request.getPassword(), request.getUsername());
+        authService.register(request.getEmail(), request.getPassword(), request.getUsername());
+        return ResponseEntity.ok(ApiResponse.success("OTP sent to your email for verification.", "OTP sent"));
     }
     
     @PostMapping("/verify-otp")
     public ResponseEntity<ApiResponse<String>> verifyOtp(@Valid @RequestBody OtpRequest request) {
-        return authService.verifyOtpAndCreateUser(request.getEmail(), request.getOtp());
+        authService.verifyOtpAndCreateUser(request.getEmail(), request.getOtp());
+        return ResponseEntity.ok(ApiResponse.success("Account activated successfully", "Account activated"));
     }
     
     @PostMapping("/resend-otp")
     public ResponseEntity<ApiResponse<String>> resendOtp(@RequestParam String email) {
-        return authService.resendOtp(email);
+        authService.resendOtp(email);
+        return ResponseEntity.ok(ApiResponse.success("OTP sent to your email for verification.", "OTP resent"));
     }
     
     @PostMapping("/refresh-token")
     public ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(@RequestBody RefreshTokenRequest request) {
-        return authService.refreshToken(request.getRefreshToken());
+        RefreshTokenResponse response = authService.refreshToken(request.getRefreshToken());
+        return ResponseEntity.ok(ApiResponse.success("Token refreshed successfully", response));
     }
     
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<String>> logout(HttpServletRequest request) {
         String token = extractTokenFromRequest(request);
-        return authService.logout(token);
+        authService.logout(token);
+        return ResponseEntity.ok(ApiResponse.success("Logout successful", "Logged out"));
     }
     
     @PostMapping("/create-user")
     public ResponseEntity<ApiResponse<String>> createUser(@Valid @RequestBody CreateUserRequest request) {
-        return authService.createUser(request);
+        authService.createUser(request);
+        return ResponseEntity.ok(ApiResponse.success("User created successfully", "User created"));
     }
     
     @PostMapping("/change-password")
@@ -61,7 +68,8 @@ public class AuthController {
                                                               HttpServletRequest httpRequest) {
         String token = extractTokenFromRequest(httpRequest);
         String username = extractUsernameFromToken(token);
-        return authService.changePassword(username, request);
+        authService.changePassword(username, request);
+        return ResponseEntity.ok(ApiResponse.success("Password changed successfully", "Password changed"));
     }
     
     private String extractTokenFromRequest(HttpServletRequest request) {

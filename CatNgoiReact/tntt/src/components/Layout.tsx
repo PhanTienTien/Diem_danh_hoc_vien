@@ -116,7 +116,7 @@ export const Layout: React.FC = () => {
                 {isUser && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 text-xs rounded-full">
                     <Eye className="w-3 h-3" />
-                    Chế độ xem
+                    Chỉ xem
                   </span>
                 )}
               </div>

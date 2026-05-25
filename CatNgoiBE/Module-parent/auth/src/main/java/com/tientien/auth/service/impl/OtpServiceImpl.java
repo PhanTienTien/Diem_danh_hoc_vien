@@ -59,8 +59,14 @@ public class OtpServiceImpl implements OtpService {
         redisService.set(otpKey, otp, otpTtlSeconds, TimeUnit.SECONDS);
         redisService.set(registerKey, registerData, otpTtlSeconds, TimeUnit.SECONDS);
 
-        sendOtpEmail(email, otp);
-        rateLimitService.recordOtpRequest(email);
+        try {
+            sendOtpEmail(email, otp);
+            rateLimitService.recordOtpRequest(email);
+        } catch (RuntimeException e) {
+            redisService.delete(otpKey);
+            redisService.delete(registerKey);
+            throw e;
+        }
 
         log.info("OTP sent for registration to email: {}", email);
     }
@@ -73,8 +79,14 @@ public class OtpServiceImpl implements OtpService {
         String otpKey = OTP_PREFIX + email;
 
         redisService.set(otpKey, otp, otpTtlSeconds, TimeUnit.SECONDS);
-        sendOtpEmail(email, otp);
-        rateLimitService.recordOtpRequest(email);
+
+        try {
+            sendOtpEmail(email, otp);
+            rateLimitService.recordOtpRequest(email);
+        } catch (RuntimeException e) {
+            redisService.delete(otpKey);
+            throw e;
+        }
 
         log.info("OTP sent for pending user verification to email: {}", email);
     }

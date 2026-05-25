@@ -1,26 +1,24 @@
 package com.tientien.auth.service;
 
 import com.tientien.auth.dto.*;
-import com.tientien.common.response.ApiResponse;
-import org.springframework.http.ResponseEntity;
 
 public interface AuthService {
     
-    ResponseEntity<ApiResponse<LoginResponse>> login(LoginRequest request);
+    LoginResponse login(LoginRequest request);
     
-    ResponseEntity<ApiResponse<String>> register(String email, String password, String username);
+    void register(String email, String password, String username);
     
-    ResponseEntity<ApiResponse<String>> verifyOtpAndCreateUser(String email, String otp);
+    void verifyOtpAndCreateUser(String email, String otp);
     
-    ResponseEntity<ApiResponse<String>> resendOtp(String email);
+    void resendOtp(String email);
     
-    ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(String refreshToken);
+    RefreshTokenResponse refreshToken(String refreshToken);
     
-    ResponseEntity<ApiResponse<String>> logout(String accessToken);
+    void logout(String accessToken);
     
     boolean isTokenBlacklisted(String token);
     
-    ResponseEntity<ApiResponse<String>> createUser(CreateUserRequest request);
+    void createUser(CreateUserRequest request);
     
-    ResponseEntity<ApiResponse<String>> changePassword(String username, ChangePasswordRequest request);
+    void changePassword(String username, ChangePasswordRequest request);
 }

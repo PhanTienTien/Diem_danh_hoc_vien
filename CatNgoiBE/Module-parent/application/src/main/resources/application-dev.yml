@@ -1,22 +1,33 @@
 ﻿spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/cat_ngoi}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    url: jdbc:mysql://localhost:3306/cat_ngoi
+    username: root
+    password: Tien@260704
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: pttien017@gmail.com
+    password: hfbwvtzvwgvligho
+
     properties:
-      hibernate:
-        format_sql: true
+      mail:
+        smtp:
+          auth: true
+
+          starttls:
+            enable: true
+
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 logging:
   level:
-    com.tientien: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.web: DEBUG
-
-mail:
-  debug: true
+    root: INFO
