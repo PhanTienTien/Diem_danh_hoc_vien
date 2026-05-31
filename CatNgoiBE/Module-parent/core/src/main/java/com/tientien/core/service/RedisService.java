@@ -110,13 +110,32 @@ public class RedisService {
             throw e;
         }
     }
-    
+
     public void increment(String key, long delta) {
         try {
             redisTemplate.opsForValue().increment(key, delta);
             log.debug("Increment key: {} by {}", key, delta);
         } catch (Exception e) {
             log.error("Error incrementing key {} by {}: {}", key, delta, e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Atomically increments key and sets TTL on first use (when count == 1).
+     * Returns the new count after increment.
+     */
+    public long incrementAndGetWithTtl(String key, long timeout, TimeUnit timeUnit) {
+        try {
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (count == null) count = 1L;
+            if (count == 1) {
+                redisTemplate.expire(key, timeout, timeUnit);
+            }
+            log.debug("IncrementAndGet key: {} -> {}", key, count);
+            return count;
+        } catch (Exception e) {
+            log.error("Error incrementAndGet key {}: {}", key, e.getMessage());
             throw e;
         }
     }

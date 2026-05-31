@@ -1,0 +1,36 @@
+# Environment variables — never commit real credentials
+.env
+.env.local
+.env.*.local
+.envlocal
+
+# Spring Boot dev config with hardcoded credentials
+**/resources/application-dev.yml
+**/resources/application-local.yml
+
+# Build output
+target/
+dist/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.suo
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Database dumps
+*.sql.bak
+*.db

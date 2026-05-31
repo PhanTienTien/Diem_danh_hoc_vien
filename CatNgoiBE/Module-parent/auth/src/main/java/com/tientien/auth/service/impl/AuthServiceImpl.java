@@ -168,11 +168,16 @@ public class AuthServiceImpl implements AuthService {
         }
         
         String newAccessToken = jwtService.generateAccessToken(username, user.getRole().name());
-        
+        String newRefreshToken = jwtService.generateRefreshToken(username);
+
+        redisService.set(REFRESH_TOKEN_PREFIX + username, newRefreshToken,
+                jwtService.getRefreshTokenExpiration(), TimeUnit.SECONDS);
+
         log.info("Token refreshed for user: {}", username);
-        
+
         return RefreshTokenResponse.builder()
                 .accessToken(newAccessToken)
+                .refreshToken(newRefreshToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtService.getAccessTokenExpiration())
                 .build();

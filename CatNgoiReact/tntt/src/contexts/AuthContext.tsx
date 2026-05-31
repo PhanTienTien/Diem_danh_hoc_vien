@@ -34,11 +34,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (response.success) {
       const { accessToken, refreshToken, role } = response.data;
       localStorage.setItem('accessToken', accessToken);
-      localStorage.setItem('refreshToken', refreshToken);
-      
-      // Store user info with role from API
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken);
+      }
+
+      // Decode user id from JWT payload (sub is username, id in claims if present)
+      let userId = 0;
+      try {
+        const payload = JSON.parse(atob(accessToken.split('.')[1]));
+        userId = payload.id ?? payload.sub ?? 0;
+      } catch {
+        // ignore decode errors, id stays 0
+      }
+
       const userData: User = {
-        id: 0, // This should come from the API
+        id: userId,
         username,
         email: '',
         role: role as 'USER' | 'ADMIN' | 'GLV',

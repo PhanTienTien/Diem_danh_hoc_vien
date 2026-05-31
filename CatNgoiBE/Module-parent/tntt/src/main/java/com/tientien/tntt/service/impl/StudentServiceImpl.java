@@ -36,8 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -280,19 +283,19 @@ public class StudentServiceImpl implements StudentService {
                 students = studentRepository.findAll(pageable);
             }
             
-            Page<StudentDTO> studentDTOs = students.map(this::convertToDTO);
+            Page<StudentDTO> studentDTOs = mapPageToDTO(students);
             log.info("Fetched {} students", studentDTOs.getTotalElements());
-            
+
             return ResponseEntity.ok()
                     .body(ApiResponse.success("Students retrieved successfully", studentDTOs));
-                    
+
         } catch (Exception e) {
             log.error("Error while fetching students: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to fetch students"));
         }
     }
-    
+
     @Override
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable) {
         try {
@@ -306,7 +309,7 @@ public class StudentServiceImpl implements StudentService {
             } else {
                 students = studentRepository.searchStudents(keyword, status, pageable);
             }
-            Page<StudentDTO> studentDTOs = students.map(this::convertToDTO);
+            Page<StudentDTO> studentDTOs = mapPageToDTO(students);
             log.info("Search completed with {} results", studentDTOs.getTotalElements());
             
             return ResponseEntity.ok()
@@ -387,14 +390,21 @@ public class StudentServiceImpl implements StudentService {
         return qrCode;
     }
     
-    private StudentDTO convertToDTO(Student student) {
-        // Find the most recent enrollment for class info
-        List<Enrollment> enrollments = enrollmentRepository.findByStudentId(student.getId());
-        Enrollment enrollment = enrollments.stream()
-                .sorted((e1, e2) -> e2.getEnrollDate().compareTo(e1.getEnrollDate()))
-                .findFirst()
-                .orElse(null);
+    /** Batch-loads enrollments for all students in a page to avoid N+1 queries. */
+    private Page<StudentDTO> mapPageToDTO(Page<Student> page) {
+        List<Long> ids = page.getContent().stream().map(Student::getId).collect(Collectors.toList());
+        Map<Long, Enrollment> latestEnrollmentByStudent = ids.isEmpty()
+                ? new HashMap<>()
+                : enrollmentRepository.findByStudentIdIn(ids).stream()
+                        .collect(Collectors.toMap(
+                                e -> e.getStudent().getId(),
+                                e -> e,
+                                (existing, next) -> existing.getEnrollDate().isAfter(next.getEnrollDate()) ? existing : next
+                        ));
+        return page.map(student -> convertToDTOWithEnrollment(student, latestEnrollmentByStudent.get(student.getId())));
+    }
 
+    private StudentDTO convertToDTOWithEnrollment(Student student, Enrollment enrollment) {
         StudentDTO.ClassInfoDTO classInfo = null;
         if (enrollment != null && enrollment.getClassEntity() != null) {
             Class cls = enrollment.getClassEntity();
@@ -404,7 +414,6 @@ public class StudentServiceImpl implements StudentService {
                     .academicYear(enrollment.getAcademicYear())
                     .build();
         }
-
         return StudentDTO.builder()
                 .id(student.getId())
                 .studentCode(student.getStudentCode())
@@ -417,6 +426,14 @@ public class StudentServiceImpl implements StudentService {
                 .joinDate(student.getJoinDate())
                 .classInfo(classInfo)
                 .build();
+    }
+
+    private StudentDTO convertToDTO(Student student) {
+        List<Enrollment> enrollments = enrollmentRepository.findByStudentId(student.getId());
+        Enrollment enrollment = enrollments.stream()
+                .max(Comparator.comparing(Enrollment::getEnrollDate))
+                .orElse(null);
+        return convertToDTOWithEnrollment(student, enrollment);
     }
     
     @Override

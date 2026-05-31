@@ -39,6 +39,10 @@ build/
 .env.test
 .env.production
 
+### Spring Config with credentials (use .env.example as template) ###
+**/resources/application-dev.yml
+**/resources/application-local.yml
+
 ### Application Logs ###
 logs/
 *.log

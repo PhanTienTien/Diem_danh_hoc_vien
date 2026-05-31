@@ -39,4 +39,7 @@ public interface EnrollmentRepository extends BaseRepository<Enrollment> {
 
     @Query("SELECT COUNT(e) > 0 FROM Enrollment e WHERE e.student.id = :studentId AND e.classEntity.id IN :classIds")
     boolean existsByStudentIdAndClassIds(@Param("studentId") Long studentId, @Param("classIds") Collection<Long> classIds);
+
+    @Query("SELECT e FROM Enrollment e WHERE e.student.id IN :studentIds ORDER BY e.enrollDate DESC")
+    List<Enrollment> findByStudentIdIn(@Param("studentIds") Collection<Long> studentIds);
 }

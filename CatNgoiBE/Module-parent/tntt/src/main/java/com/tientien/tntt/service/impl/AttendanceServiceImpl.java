@@ -186,9 +186,17 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         final LocalDate today = LocalDate.now();
-        // Use client-provided time if available, otherwise use server time
-        final LocalDateTime checkInTime = (clientCheckInTime != null) ? clientCheckInTime : LocalDateTime.now();
-        log.info("QR check-in time: {} (from client: {})", checkInTime, clientCheckInTime != null ? "yes" : "no");
+        final LocalDateTime serverNow = LocalDateTime.now();
+        // Accept client time only if within ±5 minutes of server time to prevent timestamp manipulation
+        final LocalDateTime checkInTime;
+        if (clientCheckInTime != null) {
+            long diffSeconds = Math.abs(java.time.Duration.between(clientCheckInTime, serverNow).getSeconds());
+            checkInTime = diffSeconds <= 300 ? clientCheckInTime : serverNow;
+            log.info("QR check-in time: {} (from client: {}, diff: {}s)", checkInTime, "yes", diffSeconds);
+        } else {
+            checkInTime = serverNow;
+            log.info("QR check-in time: {} (from client: no)", checkInTime);
+        }
         try {
             return attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today)
                     .map(existing -> {

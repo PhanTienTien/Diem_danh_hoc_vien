@@ -76,8 +76,10 @@ class ApiService {
       });
 
       const { accessToken, refreshToken: newRefreshToken } = response.data.data;
-      localStorage.setItem('refreshToken', newRefreshToken);
-      
+      if (newRefreshToken) {
+        localStorage.setItem('refreshToken', newRefreshToken);
+      }
+
       return accessToken;
     })();
 

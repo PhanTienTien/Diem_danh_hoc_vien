@@ -189,6 +189,9 @@ public class ReportServiceImpl implements ReportService {
     public ResponseEntity<byte[]> exportMonthlyReportToExcel(YearMonth yearMonth, Long classId) {
         try {
             ResponseEntity<ApiResponse<MonthlyReportDTO>> response = generateMonthlyReport(yearMonth, classId);
+            if (response.getBody() == null || response.getBody().getData() == null) {
+                return ResponseEntity.internalServerError().build();
+            }
             MonthlyReportDTO report = response.getBody().getData();
             
             try (XSSFWorkbook workbook = new XSSFWorkbook()) {
@@ -390,6 +393,9 @@ public class ReportServiceImpl implements ReportService {
     public ResponseEntity<byte[]> exportMonthlyReportToPdf(YearMonth yearMonth, Long classId) {
         try {
             ResponseEntity<ApiResponse<MonthlyReportDTO>> response = generateMonthlyReport(yearMonth, classId);
+            if (response.getBody() == null || response.getBody().getData() == null) {
+                return ResponseEntity.internalServerError().build();
+            }
             MonthlyReportDTO report = response.getBody().getData();
             
             com.lowagie.text.Document document = new com.lowagie.text.Document();

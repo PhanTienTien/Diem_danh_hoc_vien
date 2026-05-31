@@ -213,12 +213,9 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
             LocalDate startOfMonth = LocalDate.now().withDayOfMonth(1);
             LocalDate endOfMonth = YearMonth.now().atEndOfMonth();
 
-            long warningCount = warningRepository.findByWarningDateBetween(startOfMonth, endOfMonth).stream()
-                    .filter(w -> w.getLevel() == WarningLevel.WARNING)
-                    .count();
-            long criticalCount = warningRepository.findByWarningDateBetween(startOfMonth, endOfMonth).stream()
-                    .filter(w -> w.getLevel() == WarningLevel.CRITICAL)
-                    .count();
+            List<AttendanceWarning> monthWarnings = warningRepository.findByWarningDateBetween(startOfMonth, endOfMonth);
+            long warningCount = monthWarnings.stream().filter(w -> w.getLevel() == WarningLevel.WARNING).count();
+            long criticalCount = monthWarnings.stream().filter(w -> w.getLevel() == WarningLevel.CRITICAL).count();
 
             WarningStatsDTO stats = WarningStatsDTO.builder()
                     .totalWarnings(totalWarnings)

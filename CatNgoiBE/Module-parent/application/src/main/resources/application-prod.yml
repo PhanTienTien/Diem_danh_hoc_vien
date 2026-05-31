@@ -16,7 +16,7 @@ spring:
       minimum-idle: 2
       idle-timeout: 300000
       max-lifetime: 1200000
-      connection-timeout: 20000
+      connection-timeout: 5000
 
   jpa:
     database-platform: org.hibernate.dialect.MySQLDialect
@@ -71,17 +71,12 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
-
           auth: true
-
           starttls:
             enable: true
 
-        debug:
-          mail: true
-
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
 jwt:
   secret: ${JWT_SECRET}
@@ -93,9 +88,6 @@ jwt:
 otp:
   ttl: ${OTP_TTL:300}
   length: ${OTP_LENGTH:6}
-
-mail:
-  debug: false
 
 logging:
   level:

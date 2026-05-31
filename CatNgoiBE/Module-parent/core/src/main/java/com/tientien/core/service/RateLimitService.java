@@ -109,27 +109,13 @@ public class RateLimitService {
     
     public boolean isAllowed(String identifier, int maxRequests, long windowMinutes) {
         String key = GENERAL_PREFIX + identifier;
-        Object count = redisService.get(key);
-        
-        if (count == null) {
-            redisService.set(key, "1", windowMinutes, TimeUnit.MINUTES);
-            return true;
+        // Atomic INCR avoids TOCTOU race: all concurrent callers get a unique count
+        long count = redisService.incrementAndGetWithTtl(key, windowMinutes, TimeUnit.MINUTES);
+        if (count > maxRequests) {
+            log.debug("Rate limit exceeded for identifier: {} (count={})", identifier, count);
+            return false;
         }
-        
-        try {
-            int currentCount = Integer.parseInt(count.toString());
-            if (currentCount >= maxRequests) {
-                log.debug("Rate limit exceeded for identifier: {}", identifier);
-                return false;
-            }
-            
-            redisService.increment(key);
-            return true;
-        } catch (NumberFormatException e) {
-            log.error("Error parsing rate limit count for identifier {}: {}", identifier, e.getMessage());
-            redisService.set(key, "1", windowMinutes, TimeUnit.MINUTES);
-            return true;
-        }
+        return true;
     }
     
     public void checkLoginRateLimit(String username) {
