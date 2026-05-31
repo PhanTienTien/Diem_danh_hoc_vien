@@ -15,8 +15,9 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       idle-timeout: 300000
-      max-lifetime: 1200000
-      connection-timeout: 5000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      initialization-fail-timeout: 60000
 
   jpa:
     database-platform: org.hibernate.dialect.MySQLDialect
