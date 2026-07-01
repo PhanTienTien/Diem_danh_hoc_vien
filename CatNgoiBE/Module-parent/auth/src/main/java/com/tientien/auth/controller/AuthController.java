@@ -29,21 +29,9 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request);
-        return ResponseEntity.ok(ApiResponse.success("OTP sent to your email for verification.", "OTP sent"));
+        return ResponseEntity.ok(ApiResponse.success("Đăng ký tài khoản thành công.", "Registered"));
     }
-    
-    @PostMapping("/verify-otp")
-    public ResponseEntity<ApiResponse<String>> verifyOtp(@Valid @RequestBody OtpRequest request) {
-        authService.verifyOtpAndCreateUser(request.getEmail(), request.getOtp());
-        return ResponseEntity.ok(ApiResponse.success("Account activated successfully", "Account activated"));
-    }
-    
-    @PostMapping("/resend-otp")
-    public ResponseEntity<ApiResponse<String>> resendOtp(@RequestParam String email) {
-        authService.resendOtp(email);
-        return ResponseEntity.ok(ApiResponse.success("OTP sent to your email for verification.", "OTP resent"));
-    }
-    
+
     @PostMapping("/refresh-token")
     public ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(@RequestBody RefreshTokenRequest request) {
         RefreshTokenResponse response = authService.refreshToken(request.getRefreshToken());

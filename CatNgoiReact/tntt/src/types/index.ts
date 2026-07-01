@@ -19,11 +19,6 @@ export interface RegisterRequest {
   password: string;
 }
 
-export interface VerifyOtpRequest {
-  email: string;
-  otp: string;
-}
-
 export interface RefreshTokenRequest {
   refreshToken: string;
 }
@@ -50,7 +45,7 @@ export interface AuthResponse {
 }
 
 // User Types
-export type UserRole = 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT' | 'CUSTOMER';
+export type UserRole = 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT';
 export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED';
 
 export interface User {

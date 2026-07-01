@@ -7,11 +7,7 @@ public interface AuthService {
     LoginResponse login(LoginRequest request);
     
     void register(RegisterRequest request);
-    
-    void verifyOtpAndCreateUser(String email, String otp);
-    
-    void resendOtp(String email);
-    
+
     RefreshTokenResponse refreshToken(String refreshToken);
     
     void logout(String accessToken);

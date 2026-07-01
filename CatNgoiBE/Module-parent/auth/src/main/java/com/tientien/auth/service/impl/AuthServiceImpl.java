@@ -5,7 +5,6 @@ import com.tientien.auth.entity.User;
 import com.tientien.auth.repository.UserRepository;
 import com.tientien.auth.service.AuthService;
 import com.tientien.auth.service.JwtService;
-import com.tientien.auth.service.OtpService;
 import com.tientien.common.enums.Role;
 import com.tientien.common.enums.UserStatus;
 import com.tientien.common.exception.BusinessException;
@@ -28,7 +27,6 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final OtpService otpService;
     private final RedisService redisService;
     private final RateLimitService rateLimitService;
     
@@ -105,48 +103,14 @@ public class AuthServiceImpl implements AuthService {
                 .fullName(request.getFullName())
                 .phoneNumber(request.getPhoneNumber())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(Role.CUSTOMER)
-                .status(UserStatus.PENDING_VERIFICATION)
+                .role(Role.USER)
+                .status(UserStatus.ACTIVE)
                 .emailVerified(false)
                 .build();
 
         userRepository.save(user);
-        otpService.sendOtpForRegistration(request.getEmail(), String.valueOf(user.getId()));
 
-        log.info("Registration initiated for email: {}", request.getEmail());
-    }
-    
-    @Override
-    @Transactional
-    public void verifyOtpAndCreateUser(String email, String otp) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        
-        otpService.verifyOtp(email, otp);
-        
-        user.setStatus(UserStatus.ACTIVE);
-        user.setEmailVerified(true);
-        user.setOtpSecret(null);
-        user.setOtpExpiresAt(null);
-        userRepository.save(user);
-        
-        otpService.cleanupAfterVerification(email);
-        
-        log.info("User activated successfully: {}", user.getUsername());
-    }
-    
-    @Override
-    public void resendOtp(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        
-        if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-        
-        otpService.sendOtpForRegistration(email, String.valueOf(user.getId()));
-        
-        log.info("OTP resent to email: {}", email);
+        log.info("User registered successfully: {}", request.getUsername());
     }
     
     @Override
