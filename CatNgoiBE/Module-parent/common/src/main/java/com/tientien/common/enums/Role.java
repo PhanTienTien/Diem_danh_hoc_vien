@@ -4,5 +4,6 @@ public enum Role {
     ADMIN,
     QUAN_LY_TNTT,
     GLV,
-    USER
+    USER,
+    CUSTOMER
 }

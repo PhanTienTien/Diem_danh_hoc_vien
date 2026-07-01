@@ -6,7 +6,7 @@ public interface AuthService {
     
     LoginResponse login(LoginRequest request);
     
-    void register(String email, String password, String username);
+    void register(RegisterRequest request);
     
     void verifyOtpAndCreateUser(String email, String otp);
     

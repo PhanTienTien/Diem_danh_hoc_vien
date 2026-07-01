@@ -14,6 +14,8 @@ export interface LoginRequest {
 export interface RegisterRequest {
   username: string;
   email: string;
+  fullName: string;
+  phoneNumber: string;
   password: string;
 }
 
@@ -48,7 +50,7 @@ export interface AuthResponse {
 }
 
 // User Types
-export type UserRole = 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT';
+export type UserRole = 'USER' | 'ADMIN' | 'GLV' | 'QUAN_LY_TNTT' | 'CUSTOMER';
 export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED';
 
 export interface User {
