@@ -3,7 +3,6 @@ import type {
   ApiResponse,
   LoginRequest,
   RegisterRequest,
-  VerifyOtpRequest,
   RefreshTokenRequest,
   ChangePasswordRequest,
   CreateUserRequest,
@@ -18,16 +17,6 @@ export const authService = {
 
   register: async (data: RegisterRequest): Promise<ApiResponse<string>> => {
     const response = await api.post<ApiResponse<string>>('/api/auth/register', data);
-    return response.data;
-  },
-
-  verifyOtp: async (data: VerifyOtpRequest): Promise<ApiResponse<string>> => {
-    const response = await api.post<ApiResponse<string>>('/api/auth/verify-otp', data);
-    return response.data;
-  },
-
-  resendOtp: async (email: string): Promise<ApiResponse<string>> => {
-    const response = await api.post<ApiResponse<string>>(`/api/auth/resend-otp?email=${email}`);
     return response.data;
   },
 
