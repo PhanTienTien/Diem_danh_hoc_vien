@@ -10,6 +10,8 @@ export const RegisterPage: React.FC = () => {
   const [formData, setFormData] = useState({
     username: '',
     email: '',
+    fullName: '',
+    phoneNumber: '',
     password: '',
     confirmPassword: '',
   });
@@ -47,6 +49,22 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (!formData.fullName || formData.fullName.trim().length === 0) {
+      showToast('error', 'Họ và tên không được để trống');
+      return;
+    }
+
+    if (!formData.phoneNumber || formData.phoneNumber.trim().length === 0) {
+      showToast('error', 'Số điện thoại không được để trống');
+      return;
+    }
+
+    const phoneRegex = /^(0|\+84)[0-9]{9}$/;
+    if (!phoneRegex.test(formData.phoneNumber)) {
+      showToast('error', 'Số điện thoại không hợp lệ (VD: 0912345678)');
+      return;
+    }
+
     if (!formData.password || formData.password.trim().length === 0) {
       showToast('error', 'Password không được để trống');
       return;
@@ -68,6 +86,8 @@ export const RegisterPage: React.FC = () => {
       await authService.register({
         username: formData.username,
         email: formData.email,
+        fullName: formData.fullName,
+        phoneNumber: formData.phoneNumber,
         password: formData.password,
       });
       showToast('success', 'Đăng ký thành công! Kiểm tra email để nhận OTP.');
@@ -106,6 +126,22 @@ export const RegisterPage: React.FC = () => {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="Nhập email của bạn"
+              />
+              <Input
+                label="Họ và tên"
+                name="fullName"
+                type="text"
+                value={formData.fullName}
+                onChange={handleChange}
+                placeholder="Nhập họ và tên đầy đủ"
+              />
+              <Input
+                label="Số điện thoại"
+                name="phoneNumber"
+                type="tel"
+                value={formData.phoneNumber}
+                onChange={handleChange}
+                placeholder="VD: 0912345678"
               />
               <Input
                 label="Mật khẩu"

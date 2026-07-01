@@ -90,28 +90,30 @@ public class AuthServiceImpl implements AuthService {
     
     @Override
     @Transactional
-    public void register(String email, String password, String username) {
-        if (userRepository.existsByEmail(email)) {
+    public void register(com.tientien.auth.dto.RegisterRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
-        
-        if (userRepository.existsByUsername(username)) {
+
+        if (userRepository.existsByUsername(request.getUsername())) {
             throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
         }
-        
+
         User user = User.builder()
-                .username(username)
-                .email(email)
-                .password(passwordEncoder.encode(password))
-                .role(Role.USER)
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .fullName(request.getFullName())
+                .phoneNumber(request.getPhoneNumber())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .role(Role.CUSTOMER)
                 .status(UserStatus.PENDING_VERIFICATION)
                 .emailVerified(false)
                 .build();
-        
+
         userRepository.save(user);
-        otpService.sendOtpForRegistration(email, String.valueOf(user.getId()));
-        
-        log.info("Registration initiated for email: {}", email);
+        otpService.sendOtpForRegistration(request.getEmail(), String.valueOf(user.getId()));
+
+        log.info("Registration initiated for email: {}", request.getEmail());
     }
     
     @Override
