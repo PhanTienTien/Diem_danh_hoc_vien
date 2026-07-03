@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -44,7 +45,7 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
     private static final int MONTHLY_ABSENCES_THRESHOLD = 5;
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void checkAndCreateWarning(Long studentId, String triggeredBy) {
         try {
             Student student = studentRepository.findById(studentId)
