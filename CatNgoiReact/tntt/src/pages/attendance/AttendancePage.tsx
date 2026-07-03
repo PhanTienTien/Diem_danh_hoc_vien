@@ -317,9 +317,9 @@ export const AttendancePage: React.FC = () => {
                 [studentId]: {
                     ...prev[studentId],
                     [field]: value,
-                    // When ticking present, set checkInTime and calculate status based on current time
+                    // When ticking present, record tick time for display (24h HH:mm, avoids vi-VN AM/PM format)
                     checkInTime: field === 'present' && value
-                        ? now.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})
+                        ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
                         : prev[studentId]?.checkInTime,
                     // Auto-set status based on config lateThreshold
                     status: field === 'present' && value
