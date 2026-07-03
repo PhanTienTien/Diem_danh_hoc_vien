@@ -36,7 +36,7 @@ public class Attendance extends BaseEntity {
     private AttendanceStatus status;
     
     @Column(name = "check_in_time")
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Ho_Chi_Minh")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime checkInTime;
     
     @Column(name = "notes")

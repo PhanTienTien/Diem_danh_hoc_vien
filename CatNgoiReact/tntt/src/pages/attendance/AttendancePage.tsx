@@ -26,6 +26,14 @@ import QRCode from 'react-qr-code';
 import jsQR from 'jsqr';
 import type {Attendance, AttendanceStatus, Student, Class} from '../../types';
 
+// Extract "HH:mm" from ISO datetime string like "2026-07-03T07:30:00".
+// Avoids new Date() parsing which some browsers treat as UTC instead of local time.
+const formatTime = (isoString?: string | null): string => {
+    if (!isoString) return '';
+    const t = isoString.split('T')[1];
+    return t ? t.substring(0, 5) : '';
+};
+
 type AttendanceRecord = {
     studentId: number;
     present: boolean;
@@ -153,7 +161,7 @@ export const AttendancePage: React.FC = () => {
                 present: existingAttendance ? existingAttendance.status !== 'ABSENT' : false,
                 status: existingAttendance ? (existingAttendance.status === 'LATE' ? 'LATE' : 'ON_TIME') : 'ON_TIME',
                 notes: existingAttendance?.notes || '',
-                checkInTime: existingAttendance?.checkInTime || '',
+                checkInTime: formatTime(existingAttendance?.checkInTime),
             };
         });
         setAttendanceData(newAttendanceData);
@@ -407,9 +415,8 @@ export const AttendancePage: React.FC = () => {
                 const attendance = response.data;
                 // Map backend status (PRESENT/LATE) to frontend status (ON_TIME/LATE)
                 const attendanceStatus = attendance.status === 'LATE' ? 'LATE' : 'ON_TIME';
-                const checkInTime = attendance.checkInTime
-                    ? new Date(attendance.checkInTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})
-                    : new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
+                const checkInTime = formatTime(attendance.checkInTime)
+                    || new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
 
                 setScannedStudent({
                     ...student,
