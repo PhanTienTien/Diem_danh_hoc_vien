@@ -268,6 +268,7 @@ public class StudentServiceImpl implements StudentService {
     }
     
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(StudentStatus status, Pageable pageable) {
         try {
             User currentUser = getCurrentUser();
@@ -297,6 +298,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> searchStudents(String keyword, StudentStatus status, Pageable pageable) {
         try {
             User currentUser = getCurrentUser();
@@ -323,6 +325,7 @@ public class StudentServiceImpl implements StudentService {
     }
     
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<StudentDTO>>> getStudentsByClass(Long classId, String academicYear) {
         try {
             Class classEntity = classRepository.findById(classId)
