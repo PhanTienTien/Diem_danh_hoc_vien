@@ -105,6 +105,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         if (existingAttendance.isPresent()) {
             attendance = existingAttendance.get();
+            attendance.setStudent(student); // replace lazy proxy with eagerly-loaded entity
             AttendanceStatus finalStatus = status;
             if (status == AttendanceStatus.PRESENT) {
                 if (attendance.getCheckInTime() != null
