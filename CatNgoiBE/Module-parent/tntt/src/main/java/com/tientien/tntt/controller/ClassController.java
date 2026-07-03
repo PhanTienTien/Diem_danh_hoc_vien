@@ -116,6 +116,22 @@ public class ClassController {
         return classService.getClassesWithoutAttendanceForToday();
     }
 
+    @PostMapping("/{classId}/assign-glv")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    public ResponseEntity<ApiResponse<GLV>> assignGlvToClass(
+            @PathVariable Long classId,
+            @RequestParam Long glvId) {
+        return classService.assignGlvToClass(classId, glvId, getCurrentUsername());
+    }
+
+    @DeleteMapping("/{classId}/assign-glv/{glvId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GLV')")
+    public ResponseEntity<ApiResponse<String>> removeGlvFromClass(
+            @PathVariable Long classId,
+            @PathVariable Long glvId) {
+        return classService.removeGlvFromClass(classId, glvId, getCurrentUsername());
+    }
+
     private String getCurrentUsername() {
         org.springframework.security.core.Authentication authentication = 
             org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

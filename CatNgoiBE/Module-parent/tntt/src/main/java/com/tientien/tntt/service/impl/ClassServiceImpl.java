@@ -383,6 +383,60 @@ public class ClassServiceImpl implements ClassService {
         }
     }
 
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<GLV>> assignGlvToClass(Long classId, Long glvId, String updatedBy) {
+        try {
+            Class classEntity = classRepository.findById(classId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            GLV glv = glvRepository.findById(glvId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.GLV_NOT_FOUND));
+
+            glv.setResponsibleClass(classEntity.getClassName());
+            GLV saved = glvRepository.save(glv);
+            log.info("GLV {} assigned to class {}", saved.getEmail(), classEntity.getClassName());
+
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("GLV assigned to class successfully", saved));
+
+        } catch (BusinessException e) {
+            log.error("Business error while assigning GLV to class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while assigning GLV to class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to assign GLV to class"));
+        }
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<ApiResponse<String>> removeGlvFromClass(Long classId, Long glvId, String updatedBy) {
+        try {
+            classRepository.findById(classId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLASS_NOT_FOUND));
+            GLV glv = glvRepository.findById(glvId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.GLV_NOT_FOUND));
+
+            glv.setResponsibleClass(null);
+            glvRepository.save(glv);
+            log.info("GLV {} removed from class assignment", glv.getEmail());
+
+            return ResponseEntity.ok()
+                    .body(ApiResponse.success("GLV removed from class successfully", "OK"));
+
+        } catch (BusinessException e) {
+            log.error("Business error while removing GLV from class: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error while removing GLV from class: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "Failed to remove GLV from class"));
+        }
+    }
+
     private User getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getName() == null) {

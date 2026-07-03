@@ -76,4 +76,14 @@ export const classService = {
     const response = await api.get<ApiResponse<Class[]>>('/api/classes/without-attendance-today');
     return response.data;
   },
+
+  assignGlv: async (classId: number, glvId: number): Promise<ApiResponse<GLV>> => {
+    const response = await api.post<ApiResponse<GLV>>(`/api/classes/${classId}/assign-glv`, null, { params: { glvId } });
+    return response.data;
+  },
+
+  removeGlv: async (classId: number, glvId: number): Promise<ApiResponse<string>> => {
+    const response = await api.delete<ApiResponse<string>>(`/api/classes/${classId}/assign-glv/${glvId}`);
+    return response.data;
+  },
 };
