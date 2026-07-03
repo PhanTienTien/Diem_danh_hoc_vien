@@ -20,7 +20,8 @@ public interface AttendanceRepository extends BaseRepository<Attendance> {
     
     List<Attendance> findByStudentId(Long studentId);
     
-    List<Attendance> findByAttendanceDate(LocalDate attendanceDate);
+    @Query("SELECT a FROM Attendance a JOIN FETCH a.student WHERE a.attendanceDate = :date")
+    List<Attendance> findByAttendanceDate(@Param("date") LocalDate date);
     
     List<Attendance> findByStudentIdAndAttendanceDateBetween(Long studentId, LocalDate startDate, LocalDate endDate);
     

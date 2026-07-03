@@ -201,6 +201,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             return attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today)
                     .map(existing -> {
                         log.info("Attendance already exists for student: {} on {}", student.getStudentCode(), today);
+                        existing.setStudent(student);
                         return ResponseEntity.ok()
                                 .body(ApiResponse.success("Attendance already recorded", existing));
                     })
