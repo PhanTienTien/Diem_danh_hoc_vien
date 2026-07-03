@@ -40,6 +40,7 @@ type AttendanceRecord = {
     status: 'ON_TIME' | 'LATE' | 'ABSENT';
     notes: string;
     checkInTime?: string;
+    isExisting?: boolean;
 };
 
 type ScannedStudentData = Student & {
@@ -65,6 +66,8 @@ export const AttendancePage: React.FC = () => {
     const [qrInput, setQrInput] = useState('');
     const [scannedStudent, setScannedStudent] = useState<ScannedStudentData | null>(null);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [qrScanType, setQrScanType] = useState<'new' | 'updated' | 'existing'>('new');
+    const [qrDetectedAt, setQrDetectedAt] = useState<Date | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [summaryNotes, setSummaryNotes] = useState('');
     const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, {
@@ -162,6 +165,7 @@ export const AttendancePage: React.FC = () => {
                 status: existingAttendance ? (existingAttendance.status === 'LATE' ? 'LATE' : 'ON_TIME') : 'ON_TIME',
                 notes: existingAttendance?.notes || '',
                 checkInTime: formatTime(existingAttendance?.checkInTime),
+                isExisting: !!existingAttendance,
             };
         });
         setAttendanceData(newAttendanceData);
@@ -374,12 +378,25 @@ export const AttendancePage: React.FC = () => {
                 notes: summaryNotes,
             });
 
-            showToast('success', `Đã lưu điểm danh cho ${records.length} học sinh`);
+            showToast('success', hasExistingAttendance
+                ? `Đã cập nhật điểm danh cho ${records.length} học sinh`
+                : `Đã lưu điểm danh cho ${records.length} học sinh`);
             loadAttendanceByDate();
             setSummaryNotes('');
         } catch (error: any) {
             showToast('error', error.response?.data?.message || 'Lỗi khi lưu điểm danh');
         }
+    };
+
+    // Format a Date to "yyyy-MM-ddTHH:mm:ss" local time string for the backend
+    const toLocalIsoString = (d: Date): string => {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    };
+
+    // Format a Date to "HH:mm" for display
+    const toDisplayTime = (d: Date): string => {
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     };
 
     const handleQrScan = async () => {
@@ -394,16 +411,9 @@ export const AttendancePage: React.FC = () => {
         }
 
         try {
-            // Send current time from client to ensure accurate check-in time
-            const now = new Date();
-            // Format: yyyy-MM-dd'T'HH:mm:ss (local time)
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const seconds = String(now.getSeconds()).padStart(2, '0');
-            const checkInTime = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+            // Use camera-detection time if available (more accurate than button-press time)
+            const scanMoment = qrDetectedAt || new Date();
+            const checkInTime = toLocalIsoString(scanMoment);
 
             const response = await attendanceService.recordAttendanceByQr({
                 qrCode: qrInput,
@@ -415,20 +425,27 @@ export const AttendancePage: React.FC = () => {
                 const attendance = response.data;
                 // Map backend status (PRESENT/LATE) to frontend status (ON_TIME/LATE)
                 const attendanceStatus = attendance.status === 'LATE' ? 'LATE' : 'ON_TIME';
-                const checkInTime = formatTime(attendance.checkInTime)
-                    || new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
+                // Prefer time from backend response; fall back to local scan moment (reliable HH:mm, no AM/PM)
+                const displayTime = formatTime(attendance.checkInTime) || toDisplayTime(scanMoment);
 
                 setScannedStudent({
                     ...student,
                     qrCode: student.qrCode || '',
                     status: 'ACTIVE',
                     attendanceStatus,
-                    checkInTime
+                    checkInTime: displayTime
                 });
+                setQrScanType(
+                    response.message === 'Attendance updated' ? 'updated' :
+                    response.message === 'Attendance already recorded' ? 'existing' :
+                    'new'
+                );
+                setQrDetectedAt(null);
                 setShowConfirmModal(true);
                 setQrInput('');
             }
         } catch (error: any) {
+            setQrDetectedAt(null);
             showToast('error', error.response?.data?.message || 'Mã QR không hợp lệ');
         }
     };
@@ -454,6 +471,7 @@ export const AttendancePage: React.FC = () => {
             showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
             setShowConfirmModal(false);
             setScannedStudent(null);
+            setQrScanType('new');
             loadAttendanceByDate();
         } catch (error: any) {
             showToast('error', error.response?.data?.message || 'Lỗi khi xác nhận điểm danh');
@@ -461,9 +479,13 @@ export const AttendancePage: React.FC = () => {
     };
 
     const handleRejectAttendance = () => {
-        showToast('info', 'Đã từ chối điểm danh');
+        if (qrScanType !== 'existing') {
+            showToast('info', 'Đã từ chối điểm danh');
+        }
         setShowConfirmModal(false);
         setScannedStudent(null);
+        setQrScanType('new');
+        setQrDetectedAt(null);
     };
 
     const startQrScanner = async () => {
@@ -508,7 +530,8 @@ export const AttendancePage: React.FC = () => {
             });
 
             if (code) {
-                // QR Code detected
+                // QR Code detected — capture detection time BEFORE the GLV presses Xác nhận
+                setQrDetectedAt(new Date());
                 setQrInput(code.data);
                 showToast('success', 'Đã quét mã QR: ' + code.data.substring(0, 20) + '...');
                 // Optionally auto-submit
@@ -559,6 +582,9 @@ export const AttendancePage: React.FC = () => {
         };
         return colors[status];
     };
+
+    const hasExistingAttendance = classStudents.length > 0 &&
+        classStudents.some(s => attendances.some(a => a.student.id === s.id));
 
     return (
         <div className="p-6">
@@ -629,7 +655,7 @@ export const AttendancePage: React.FC = () => {
                                 </Button>
                                 <Button onClick={handleSaveBatchAttendance} variant="primary">
                                     <Save className="w-4 h-4 mr-2"/>
-                                    Lưu điểm danh
+                                    {hasExistingAttendance ? 'Cập nhật điểm danh' : 'Lưu điểm danh'}
                                 </Button>
                             </>
                         )}
@@ -676,6 +702,14 @@ export const AttendancePage: React.FC = () => {
                                     );
                                 })()}
 
+                                {/* Update notice banner */}
+                                {hasExistingAttendance && !isUser && (
+                                    <div className="mb-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-sm text-amber-700">
+                                        <AlertCircle className="w-4 h-4 flex-shrink-0"/>
+                                        Buổi này đã có dữ liệu điểm danh — lưu lại sẽ cập nhật các bản ghi hiện có
+                                    </div>
+                                )}
+
                                 {/* Summary - Moved above table */}
                                 <div className="mb-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
                   <span className="font-medium">
@@ -718,7 +752,8 @@ export const AttendancePage: React.FC = () => {
                                             <tr
                                                 key={student.id}
                                                 className={`border-b hover:bg-gray-50 transition-colors ${
-                                                    isAbsent ? 'bg-red-50 opacity-75' : ''
+                                                    isAbsent ? 'bg-red-50 opacity-75' :
+                                                    record.isExisting ? 'bg-blue-50/30' : ''
                                                 }`}
                                             >
                                                 <td className="p-3 text-center font-medium">{index + 1}</td>
@@ -739,7 +774,12 @@ export const AttendancePage: React.FC = () => {
                                                     />
                                                 </td>
                                                 <td className="p-3 text-sm font-mono">
-                                                    {record.checkInTime || '-'}
+                                                    {record.checkInTime
+                                                        ? record.checkInTime
+                                                        : record.isExisting
+                                                            ? <span className="text-xs text-blue-500 font-sans">đã lưu</span>
+                                                            : '-'
+                                                    }
                                                 </td>
                                                 <td className="p-3">
                                                     <select
@@ -839,7 +879,7 @@ export const AttendancePage: React.FC = () => {
                         <div className="flex gap-2 justify-center">
                             <Input
                                 value={qrInput}
-                                onChange={(e) => setQrInput(e.target.value)}
+                                onChange={(e) => { setQrInput(e.target.value); setQrDetectedAt(null); }}
                                 placeholder="Nhập mã QR thủ công nếu cần"
                                 className="flex-1"
                             />
@@ -863,11 +903,24 @@ export const AttendancePage: React.FC = () => {
                     onClose={() => {
                         setShowConfirmModal(false);
                         setScannedStudent(null);
+                        setQrScanType('new');
                     }}
                     title="Xác Nhận Điểm Danh"
                     size="md"
                 >
                     <div className="space-y-4">
+                        {qrScanType === 'updated' && (
+                            <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700 flex items-center gap-2">
+                                <AlertCircle className="w-4 h-4 flex-shrink-0"/>
+                                Học viên vừa được cập nhật từ vắng → có mặt
+                            </div>
+                        )}
+                        {qrScanType === 'existing' && (
+                            <div className="px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 flex items-center gap-2">
+                                <CheckCircle className="w-4 h-4 flex-shrink-0"/>
+                                Học viên đã điểm danh rồi — thông tin bên dưới là bản ghi hiện tại
+                            </div>
+                        )}
                         <div className="bg-blue-50 p-4 rounded-lg">
                             <h3 className="font-semibold text-lg mb-3">Thông tin học viên</h3>
                             <div className="space-y-2">
@@ -888,9 +941,11 @@ export const AttendancePage: React.FC = () => {
                                     <span className="font-medium">{scannedStudent.dateOfBirth || '-'}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600">Thời gian quét:</span>
+                                    <span className="text-gray-600">
+                                        {qrScanType === 'existing' ? 'Thời gian ghi nhận:' : qrScanType === 'updated' ? 'Thời gian điểm danh mới:' : 'Thời gian quét:'}
+                                    </span>
                                     <span
-                                        className="font-medium text-green-600">{scannedStudent.checkInTime || new Date().toLocaleTimeString('vi-VN')}</span>
+                                        className="font-medium text-green-600">{scannedStudent.checkInTime}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Trạng thái:</span>
@@ -904,13 +959,18 @@ export const AttendancePage: React.FC = () => {
                         </div>
 
                         <div className="flex gap-3 justify-end">
-                            <Button onClick={handleRejectAttendance} variant="outline">
-                                <XCircle className="w-4 h-4 mr-2"/>
-                                Từ chối
-                            </Button>
-                            <Button onClick={handleConfirmAttendance} variant="primary">
+                            {qrScanType !== 'existing' && (
+                                <Button onClick={handleRejectAttendance} variant="outline">
+                                    <XCircle className="w-4 h-4 mr-2"/>
+                                    Từ chối
+                                </Button>
+                            )}
+                            <Button
+                                onClick={qrScanType === 'existing' ? handleRejectAttendance : handleConfirmAttendance}
+                                variant="primary"
+                            >
                                 <CheckCircle className="w-4 h-4 mr-2"/>
-                                Xác nhận điểm danh
+                                {qrScanType === 'existing' ? 'Đóng' : 'Xác nhận điểm danh'}
                             </Button>
                         </div>
                     </div>
