@@ -89,7 +89,17 @@ public class AttendanceServiceImpl implements AttendanceService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
 
-        LocalDateTime checkInTime = LocalDateTime.now();
+        // Load config once — derive both threshold and manual check-in reference time from it.
+        // Using config.startTime (not LocalDateTime.now()) prevents the GLV's save time from
+        // incorrectly flipping a manually-entered PRESENT into LATE when saved after threshold.
+        Optional<AttendanceConfig> configOpt = configRepository.findFirstByIsActiveTrueOrderByCreatedAtDesc();
+        LocalTime lateThreshold = configOpt
+                .map(AttendanceConfig::getLateThreshold)
+                .orElse(LocalTime.of(7, 40));
+        LocalDateTime manualCheckInTime = configOpt
+                .map(c -> date.atTime(c.getStartTime() != null ? c.getStartTime() : LocalTime.of(7, 30)))
+                .orElse(date.atTime(7, 30));
+
         Optional<Attendance> existingAttendance = attendanceRepository.findByStudentIdAndAttendanceDate(studentId, date);
         Attendance attendance;
 
@@ -98,11 +108,13 @@ public class AttendanceServiceImpl implements AttendanceService {
             AttendanceStatus finalStatus = status;
             if (status == AttendanceStatus.PRESENT) {
                 if (attendance.getCheckInTime() != null) {
-                    // Preserve original check-in time (e.g. from QR scan) — recalculate status from it
-                    finalStatus = calculateStatus(attendance.getCheckInTime());
+                    // Student has a prior QR scan time — recalculate status from that time
+                    finalStatus = attendance.getCheckInTime().toLocalTime().isAfter(lateThreshold)
+                            ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
                 } else {
-                    attendance.setCheckInTime(checkInTime);
-                    finalStatus = calculateStatus(checkInTime);
+                    // No QR scan — manual PRESENT: use class startTime, status stays PRESENT
+                    attendance.setCheckInTime(manualCheckInTime);
+                    finalStatus = AttendanceStatus.PRESENT;
                 }
             }
             attendance.setStatus(finalStatus);
@@ -111,8 +123,15 @@ public class AttendanceServiceImpl implements AttendanceService {
             log.info("Updating attendance for student: {} on {} with status {}", student.getStudentCode(), date, finalStatus);
         } else {
             AttendanceStatus finalStatus = status;
+            LocalDateTime checkInTime;
             if (status == null || status == AttendanceStatus.PRESENT) {
-                finalStatus = calculateStatus(checkInTime);
+                // Use class startTime so status isn't affected by when GLV presses save
+                checkInTime = manualCheckInTime;
+                finalStatus = checkInTime.toLocalTime().isAfter(lateThreshold)
+                        ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+            } else {
+                // LATE / ABSENT / EXCUSED — GLV explicitly set this status; save time is irrelevant
+                checkInTime = LocalDateTime.now();
             }
             attendance = Attendance.builder()
                     .student(student)
