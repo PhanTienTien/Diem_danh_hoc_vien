@@ -75,7 +75,7 @@ public class GLVController {
     @PreAuthorize("hasAnyRole('ADMIN', 'GLV', 'USER')")
     public ResponseEntity<ApiResponse<List<GLV>>> getAllGLVs(
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "10") @Min(1) @Max(1000) int size) {
         Pageable pageable = PageRequest.of(page, size);
         return glvService.getAllGLVs(pageable);
     }

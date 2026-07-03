@@ -66,8 +66,8 @@ public class StudentController {
     public ResponseEntity<ApiResponse<Page<StudentDTO>>> getStudents(
             @RequestParam(required = false) StudentStatus status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-        
+            @RequestParam(defaultValue = "10") @Min(1) @Max(1000) int size) {
+
         Pageable pageable = PageRequest.of(page, size);
         return studentService.getStudents(status, pageable);
     }
