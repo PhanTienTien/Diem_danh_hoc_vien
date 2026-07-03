@@ -97,8 +97,13 @@ public class AttendanceServiceImpl implements AttendanceService {
             attendance = existingAttendance.get();
             AttendanceStatus finalStatus = status;
             if (status == AttendanceStatus.PRESENT) {
-                attendance.setCheckInTime(checkInTime);
-                finalStatus = calculateStatus(checkInTime);
+                if (attendance.getCheckInTime() != null) {
+                    // Preserve original check-in time (e.g. from QR scan) — recalculate status from it
+                    finalStatus = calculateStatus(attendance.getCheckInTime());
+                } else {
+                    attendance.setCheckInTime(checkInTime);
+                    finalStatus = calculateStatus(checkInTime);
+                }
             }
             attendance.setStatus(finalStatus);
             attendance.setNotes(notes);
@@ -183,10 +188,24 @@ public class AttendanceServiceImpl implements AttendanceService {
         try {
             return attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today)
                     .map(existing -> {
-                        log.info("Attendance already exists for student: {} on {}", student.getStudentCode(), today);
-                        existing.setStudent(student);
-                        return ResponseEntity.ok()
-                                .body(ApiResponse.success("Attendance already recorded", existing));
+                        if (existing.getStatus() == AttendanceStatus.ABSENT) {
+                            // Student was previously marked absent — update via QR check-in
+                            AttendanceStatus newStatus = calculateStatus(checkInTime);
+                            existing.setStatus(newStatus);
+                            existing.setCheckInTime(checkInTime);
+                            existing.setUpdatedBy(recordedBy);
+                            Attendance saved = attendanceRepository.save(existing);
+                            log.info("QR updated attendance from ABSENT to {} for student: {} on {}",
+                                    newStatus, student.getStudentCode(), today);
+                            return ResponseEntity.ok()
+                                    .body(ApiResponse.success("Attendance updated", saved));
+                        } else {
+                            // Already PRESENT/LATE/EXCUSED — return existing without change
+                            log.info("Attendance already exists for student: {} on {}", student.getStudentCode(), today);
+                            existing.setStudent(student);
+                            return ResponseEntity.ok()
+                                    .body(ApiResponse.success("Attendance already recorded", existing));
+                        }
                     })
                     .orElseGet(() -> {
                         // Auto-calculate status based on check-in time
