@@ -53,8 +53,16 @@ const AnalyticsPage = () => {
         reportService.getLowAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
       ]);
       
-      if (topRes.success) setTopStudents(topRes.data);
-      if (lowRes.success) setLowStudents(lowRes.data);
+      const topData = topRes.success ? topRes.data : [];
+      setTopStudents(topData);
+
+      if (lowRes.success) {
+        const topIds = new Set(topData.map((s) => s.studentId));
+        const filtered = lowRes.data.filter(
+          (s) => (s.attendanceRate ?? 0) < 100 && !topIds.has(s.studentId)
+        );
+        setLowStudents(filtered);
+      }
       
       if (selectedClassId) {
         const classRes = await classService.getClassAttendanceSummary(selectedClassId, startDate, endDate);
