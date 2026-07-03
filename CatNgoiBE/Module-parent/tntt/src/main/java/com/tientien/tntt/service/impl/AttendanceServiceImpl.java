@@ -85,79 +85,62 @@ public class AttendanceServiceImpl implements AttendanceService {
         return isLate ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
     }
     
+    private Attendance doRecordAttendance(Long studentId, AttendanceStatus status, String notes, String recordedBy, LocalDate date) {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+
+        LocalDateTime checkInTime = LocalDateTime.now();
+        Optional<Attendance> existingAttendance = attendanceRepository.findByStudentIdAndAttendanceDate(studentId, date);
+        Attendance attendance;
+
+        if (existingAttendance.isPresent()) {
+            attendance = existingAttendance.get();
+            AttendanceStatus finalStatus = status;
+            if (status == AttendanceStatus.PRESENT) {
+                attendance.setCheckInTime(checkInTime);
+                finalStatus = calculateStatus(checkInTime);
+            }
+            attendance.setStatus(finalStatus);
+            attendance.setNotes(notes);
+            attendance.setUpdatedBy(recordedBy);
+            log.info("Updating attendance for student: {} on {} with status {}", student.getStudentCode(), date, finalStatus);
+        } else {
+            AttendanceStatus finalStatus = status;
+            if (status == null || status == AttendanceStatus.PRESENT) {
+                finalStatus = calculateStatus(checkInTime);
+            }
+            attendance = Attendance.builder()
+                    .student(student)
+                    .attendanceDate(date)
+                    .status(finalStatus)
+                    .checkInTime(checkInTime)
+                    .notes(notes)
+                    .updatedBy(recordedBy)
+                    .build();
+            log.info("Creating attendance for student: {} on {} with status {}", student.getStudentCode(), date, finalStatus);
+        }
+
+        Attendance saved = attendanceRepository.save(attendance);
+
+        if (saved.getStatus() == AttendanceStatus.ABSENT) {
+            try {
+                warningService.checkAndCreateWarning(studentId, recordedBy);
+            } catch (Exception warnEx) {
+                log.warn("Failed to check/create warning for student {}: {}", studentId, warnEx.getMessage());
+            }
+        }
+        return saved;
+    }
+
     @Override
     @Transactional
     public ResponseEntity<ApiResponse<Attendance>> recordAttendance(Long studentId, AttendanceStatus status, String notes, String recordedBy) {
-        Student student = null;
-        LocalDate today = null;
         try {
-            student = studentRepository.findById(studentId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
-
-            today = LocalDate.now();
-            LocalDateTime checkInTime = LocalDateTime.now();
-
-            Optional<Attendance> existingAttendance = attendanceRepository.findByStudentIdAndAttendanceDate(studentId, today);
-            Attendance attendance;
-
-            if (existingAttendance.isPresent()) {
-                // Update existing attendance
-                attendance = existingAttendance.get();
-
-                // If marking as PRESENT (from frontend manual check), recalculate LATE/PRESENT based on time
-                // If user explicitly selects LATE, EXCUSED, or ABSENT, use that status directly
-                AttendanceStatus finalStatus = status;
-                if (status == AttendanceStatus.PRESENT) {
-                    // Always update checkInTime to current time when user manually checks in
-                    // This ensures the timestamp reflects when they actually checked in
-                    attendance.setCheckInTime(checkInTime);
-                    finalStatus = calculateStatus(checkInTime);
-                }
-
-                attendance.setStatus(finalStatus);
-                attendance.setNotes(notes);
-                attendance.setUpdatedBy(recordedBy);
-                log.info("Updating attendance for student: {} on {} at {} with status {}",
-                        student.getStudentCode(), today, checkInTime, finalStatus);
-            } else {
-                // Create new attendance
-                // Auto-calculate status if PRESENT or null (not ABSENT or EXCUSED)
-                AttendanceStatus finalStatus = status;
-                if (status == null || status == AttendanceStatus.PRESENT) {
-                    finalStatus = calculateStatus(checkInTime);
-                }
-
-                attendance = Attendance.builder()
-                        .student(student)
-                        .attendanceDate(today)
-                        .status(finalStatus)
-                        .checkInTime(checkInTime)
-                        .notes(notes)
-                        .updatedBy(recordedBy)
-                        .build();
-                log.info("Creating new attendance for student: {} on {} at {} with status {}",
-                        student.getStudentCode(), today, checkInTime, finalStatus);
-            }
-
-            Attendance savedAttendance = attendanceRepository.save(attendance);
-
-            // Kiểm tra và tạo cảnh báo nếu học sinh nghỉ học
-            if (savedAttendance.getStatus() == AttendanceStatus.ABSENT) {
-                try {
-                    warningService.checkAndCreateWarning(studentId, recordedBy);
-                } catch (Exception warnEx) {
-                    log.warn("Failed to check/create warning for student {}: {}", studentId, warnEx.getMessage());
-                    // Không throw exception để không ảnh hưởng đến việc ghi nhận điểm danh
-                }
-            }
-
-            return ResponseEntity.ok()
-                    .body(ApiResponse.success("Attendance recorded successfully", savedAttendance));
-
+            Attendance saved = doRecordAttendance(studentId, status, notes, recordedBy, LocalDate.now());
+            return ResponseEntity.ok().body(ApiResponse.success("Attendance recorded successfully", saved));
         } catch (BusinessException e) {
             log.error("Business error while recording attendance: {}", e.getMessage());
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage(), e.getMessage()));
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage(), e.getMessage()));
         } catch (Exception e) {
             log.error("Unexpected error while recording attendance: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
@@ -246,11 +229,12 @@ public class AttendanceServiceImpl implements AttendanceService {
         return requests.stream()
                 .map(request -> {
                     try {
-                        ResponseEntity<ApiResponse<Attendance>> response = recordAttendance(
-                            request.getStudentId(), request.getStatus(), request.getNotes(), recordedBy);
-                        return response.getBody().getData();
+                        LocalDate date = request.getAttendanceDate() != null
+                                ? request.getAttendanceDate()
+                                : LocalDate.now();
+                        return doRecordAttendance(request.getStudentId(), request.getStatus(), request.getNotes(), recordedBy, date);
                     } catch (Exception e) {
-                        log.warn("Failed to record attendance for student {}: {}", 
+                        log.warn("Failed to record attendance for student {}: {}",
                                 request.getStudentId(), e.getMessage());
                         return null;
                     }

@@ -103,7 +103,7 @@ export const AttendancePage: React.FC = () => {
         }
     }, [selectedDate]);
 
-    // Auto-refresh attendance every 30s so other accounts' scans become visible
+    // Auto-refresh attendance every 10s so other accounts' scans become visible
     // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
     const silentRefresh = useCallback(async () => {
         if (!selectedClass) return;
@@ -118,7 +118,7 @@ export const AttendancePage: React.FC = () => {
     }, [selectedDate, selectedClass]);
 
     useEffect(() => {
-        const id = setInterval(silentRefresh, 30000);
+        const id = setInterval(silentRefresh, 10000);
         return () => clearInterval(id);
     }, [silentRefresh]);
 
@@ -129,6 +129,10 @@ export const AttendancePage: React.FC = () => {
     useEffect(() => {
         if (selectedClass && classes.length > 0) {
             loadClassStudents(selectedClass);
+            // Silent refresh so Account B sees records saved by Account A
+            attendanceService.getAttendanceByDate(selectedDate)
+                .then(r => { if (r.success) setAttendances(r.data); })
+                .catch(() => {});
         } else {
             setClassStudents([]);
             setAttendanceData({});
@@ -337,6 +341,7 @@ export const AttendancePage: React.FC = () => {
                     ? (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const)
                     : 'ABSENT' as const,
                 notes: record.notes,
+                attendanceDate: selectedDate,
             }));
 
             if (records.length === 0) {

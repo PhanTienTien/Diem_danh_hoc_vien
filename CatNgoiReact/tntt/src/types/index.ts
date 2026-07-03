@@ -178,6 +178,7 @@ export interface CreateAttendanceRequest {
   studentId: number;
   status: AttendanceStatus;
   notes?: string;
+  attendanceDate?: string;
 }
 
 export interface QrAttendanceRequest {
