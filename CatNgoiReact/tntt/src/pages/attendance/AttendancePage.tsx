@@ -399,7 +399,7 @@ export const AttendancePage: React.FC = () => {
         return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     };
 
-    const handleQrScan = async () => {
+    const handleQrScan = () => {
         if (!qrInput.trim()) {
             showToast('warning', 'Vui lòng nhập mã QR');
             return;
@@ -410,72 +410,59 @@ export const AttendancePage: React.FC = () => {
             return;
         }
 
-        try {
-            // Use camera-detection time if available (more accurate than button-press time)
-            const scanMoment = qrDetectedAt || new Date();
-            const checkInTime = toLocalIsoString(scanMoment);
-
-            const response = await attendanceService.recordAttendanceByQr({
-                qrCode: qrInput,
-                classId: typeof selectedClass === 'number' ? selectedClass : undefined,
-                checkInTime
-            });
-            if (response.success) {
-                const student = response.data.student;
-                const attendance = response.data;
-                // Map backend status (PRESENT/LATE) to frontend status (ON_TIME/LATE)
-                const attendanceStatus = attendance.status === 'LATE' ? 'LATE' : 'ON_TIME';
-                // Prefer time from backend response; fall back to local scan moment (reliable HH:mm, no AM/PM)
-                const displayTime = formatTime(attendance.checkInTime) || toDisplayTime(scanMoment);
-
-                setScannedStudent({
-                    ...student,
-                    qrCode: student.qrCode || '',
-                    status: 'ACTIVE',
-                    attendanceStatus,
-                    checkInTime: displayTime
-                });
-                setQrScanType(
-                    response.message === 'Attendance updated' ? 'updated' :
-                    response.message === 'Attendance already recorded' ? 'existing' :
-                    'new'
-                );
-                setQrDetectedAt(null);
-                setShowConfirmModal(true);
-                setQrInput('');
-            }
-        } catch (error: any) {
+        // Look up student locally from already-loaded classStudents — no round-trip needed
+        const student = classStudents.find(s => s.qrCode === qrInput.trim());
+        if (!student) {
+            showToast('error', 'Mã QR không hợp lệ hoặc học sinh không thuộc lớp này');
             setQrDetectedAt(null);
-            showToast('error', error.response?.data?.message || 'Mã QR không hợp lệ');
+            setQrInput('');
+            return;
         }
+
+        const scanMoment = qrDetectedAt || new Date();
+        const currentMinutes = scanMoment.getHours() * 60 + scanMoment.getMinutes();
+        const attendanceStatus: 'LATE' | 'ON_TIME' = currentMinutes > lateThresholdMinutes ? 'LATE' : 'ON_TIME';
+
+        // Determine scan type from local state — no DB query needed
+        const existing = attendanceData[student.id];
+        const scanType: 'new' | 'updated' | 'existing' =
+            existing?.present ? 'existing' :
+            existing?.isExisting ? 'updated' :
+            'new';
+
+        setScannedStudent({
+            ...student,
+            qrCode: student.qrCode || '',
+            status: 'ACTIVE',
+            attendanceStatus,
+            checkInTime: toDisplayTime(scanMoment),
+        });
+        setQrScanType(scanType);
+        setQrDetectedAt(null);
+        setShowConfirmModal(true);
+        setQrInput('');
     };
 
-    const handleConfirmAttendance = async () => {
+    const handleConfirmAttendance = () => {
         if (!scannedStudent) return;
 
-        try {
-            // Update attendance data for the scanned student
-            // Use status from backend (attendanceStatus) instead of hardcoded value
-            if (scannedStudent.id) {
-                setAttendanceData(prev => ({
-                    ...prev,
-                    [scannedStudent.id]: {
-                        ...prev[scannedStudent.id],
-                        present: true,
-                        status: scannedStudent.attendanceStatus || 'ON_TIME',
-                        checkInTime: scannedStudent.checkInTime || new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}),
-                    }
-                }));
-            }
-
-            showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
-            setShowConfirmModal(false);
-            setScannedStudent(null);
-            setQrScanType('new');
-            loadAttendanceByDate();
-        } catch (error: any) {
-            showToast('error', error.response?.data?.message || 'Lỗi khi xác nhận điểm danh');
+        // Update local state immediately — no API call here; backend saves happen on "Lưu điểm danh"
+        if (scannedStudent.id) {
+            setAttendanceData(prev => ({
+                ...prev,
+                [scannedStudent.id]: {
+                    ...prev[scannedStudent.id],
+                    present: true,
+                    status: scannedStudent.attendanceStatus || 'ON_TIME',
+                    checkInTime: scannedStudent.checkInTime,
+                }
+            }));
         }
+
+        showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
+        setShowConfirmModal(false);
+        setScannedStudent(null);
+        setQrScanType('new');
     };
 
     const handleRejectAttendance = () => {
