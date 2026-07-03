@@ -67,6 +67,7 @@ export const AttendancePage: React.FC = () => {
     const [scannedStudent, setScannedStudent] = useState<ScannedStudentData | null>(null);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [qrScanType, setQrScanType] = useState<'new' | 'updated' | 'existing'>('new');
+    const [qrDetectedAt, setQrDetectedAt] = useState<Date | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [summaryNotes, setSummaryNotes] = useState('');
     const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, {
@@ -387,6 +388,17 @@ export const AttendancePage: React.FC = () => {
         }
     };
 
+    // Format a Date to "yyyy-MM-ddTHH:mm:ss" local time string for the backend
+    const toLocalIsoString = (d: Date): string => {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    };
+
+    // Format a Date to "HH:mm" for display
+    const toDisplayTime = (d: Date): string => {
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+
     const handleQrScan = async () => {
         if (!qrInput.trim()) {
             showToast('warning', 'Vui lòng nhập mã QR');
@@ -399,16 +411,9 @@ export const AttendancePage: React.FC = () => {
         }
 
         try {
-            // Send current time from client to ensure accurate check-in time
-            const now = new Date();
-            // Format: yyyy-MM-dd'T'HH:mm:ss (local time)
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const seconds = String(now.getSeconds()).padStart(2, '0');
-            const checkInTime = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+            // Use camera-detection time if available (more accurate than button-press time)
+            const scanMoment = qrDetectedAt || new Date();
+            const checkInTime = toLocalIsoString(scanMoment);
 
             const response = await attendanceService.recordAttendanceByQr({
                 qrCode: qrInput,
@@ -420,25 +425,27 @@ export const AttendancePage: React.FC = () => {
                 const attendance = response.data;
                 // Map backend status (PRESENT/LATE) to frontend status (ON_TIME/LATE)
                 const attendanceStatus = attendance.status === 'LATE' ? 'LATE' : 'ON_TIME';
-                const checkInTime = formatTime(attendance.checkInTime)
-                    || new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
+                // Prefer time from backend response; fall back to local scan moment (reliable HH:mm, no AM/PM)
+                const displayTime = formatTime(attendance.checkInTime) || toDisplayTime(scanMoment);
 
                 setScannedStudent({
                     ...student,
                     qrCode: student.qrCode || '',
                     status: 'ACTIVE',
                     attendanceStatus,
-                    checkInTime
+                    checkInTime: displayTime
                 });
                 setQrScanType(
                     response.message === 'Attendance updated' ? 'updated' :
                     response.message === 'Attendance already recorded' ? 'existing' :
                     'new'
                 );
+                setQrDetectedAt(null);
                 setShowConfirmModal(true);
                 setQrInput('');
             }
         } catch (error: any) {
+            setQrDetectedAt(null);
             showToast('error', error.response?.data?.message || 'Mã QR không hợp lệ');
         }
     };
@@ -478,6 +485,7 @@ export const AttendancePage: React.FC = () => {
         setShowConfirmModal(false);
         setScannedStudent(null);
         setQrScanType('new');
+        setQrDetectedAt(null);
     };
 
     const startQrScanner = async () => {
@@ -522,7 +530,8 @@ export const AttendancePage: React.FC = () => {
             });
 
             if (code) {
-                // QR Code detected
+                // QR Code detected — capture detection time BEFORE the GLV presses Xác nhận
+                setQrDetectedAt(new Date());
                 setQrInput(code.data);
                 showToast('success', 'Đã quét mã QR: ' + code.data.substring(0, 20) + '...');
                 // Optionally auto-submit
@@ -870,7 +879,7 @@ export const AttendancePage: React.FC = () => {
                         <div className="flex gap-2 justify-center">
                             <Input
                                 value={qrInput}
-                                onChange={(e) => setQrInput(e.target.value)}
+                                onChange={(e) => { setQrInput(e.target.value); setQrDetectedAt(null); }}
                                 placeholder="Nhập mã QR thủ công nếu cần"
                                 className="flex-1"
                             />
@@ -932,9 +941,11 @@ export const AttendancePage: React.FC = () => {
                                     <span className="font-medium">{scannedStudent.dateOfBirth || '-'}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600">Thời gian quét:</span>
+                                    <span className="text-gray-600">
+                                        {qrScanType === 'existing' ? 'Thời gian ghi nhận:' : qrScanType === 'updated' ? 'Thời gian điểm danh mới:' : 'Thời gian quét:'}
+                                    </span>
                                     <span
-                                        className="font-medium text-green-600">{scannedStudent.checkInTime || new Date().toLocaleTimeString('vi-VN')}</span>
+                                        className="font-medium text-green-600">{scannedStudent.checkInTime}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Trạng thái:</span>
