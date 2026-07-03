@@ -214,6 +214,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                         if (existing.getStatus() == AttendanceStatus.ABSENT) {
                             // Student was previously marked absent — update via QR check-in
                             AttendanceStatus newStatus = calculateStatus(checkInTime);
+                            existing.setStudent(student); // replace lazy proxy with eagerly-loaded entity
                             existing.setStatus(newStatus);
                             existing.setCheckInTime(checkInTime);
                             existing.setUpdatedBy(recordedBy);
@@ -252,8 +253,10 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         } catch (DataIntegrityViolationException e) {
             log.warn("Attendance already recorded for student: {} on {} (race condition)", student.getStudentCode(), today);
+            Attendance raceResult = attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today).orElse(null);
+            if (raceResult != null) raceResult.setStudent(student);
             return ResponseEntity.ok()
-                    .body(ApiResponse.success("Attendance already recorded", attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), today).orElse(null)));
+                    .body(ApiResponse.success("Attendance already recorded", raceResult));
         } catch (BusinessException e) {
             log.error("Business error while recording QR attendance: {}", e.getMessage());
             return ResponseEntity.badRequest()

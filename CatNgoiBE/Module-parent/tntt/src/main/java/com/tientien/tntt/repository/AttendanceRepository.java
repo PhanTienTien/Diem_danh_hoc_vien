@@ -27,11 +27,16 @@ public interface AttendanceRepository extends BaseRepository<Attendance> {
     
     List<Attendance> findByAttendanceDateBetween(LocalDate startDate, LocalDate endDate);
     
-    @Query("SELECT a FROM Attendance a WHERE " +
-           "(:studentId IS NULL OR a.student.id = :studentId) AND " +
-           "(:startDate IS NULL OR a.attendanceDate >= :startDate) AND " +
-           "(:endDate IS NULL OR a.attendanceDate <= :endDate) AND " +
-           "(:status IS NULL OR a.status = :status)")
+    @Query(value = "SELECT a FROM Attendance a JOIN FETCH a.student WHERE " +
+                  "(:studentId IS NULL OR a.student.id = :studentId) AND " +
+                  "(:startDate IS NULL OR a.attendanceDate >= :startDate) AND " +
+                  "(:endDate IS NULL OR a.attendanceDate <= :endDate) AND " +
+                  "(:status IS NULL OR a.status = :status)",
+           countQuery = "SELECT COUNT(a) FROM Attendance a WHERE " +
+                        "(:studentId IS NULL OR a.student.id = :studentId) AND " +
+                        "(:startDate IS NULL OR a.attendanceDate >= :startDate) AND " +
+                        "(:endDate IS NULL OR a.attendanceDate <= :endDate) AND " +
+                        "(:status IS NULL OR a.status = :status)")
     Page<Attendance> searchAttendance(@Param("studentId") Long studentId,
                                      @Param("startDate") LocalDate startDate,
                                      @Param("endDate") LocalDate endDate,
