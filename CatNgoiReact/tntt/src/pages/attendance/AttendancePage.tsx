@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef} from 'react';
+import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {attendanceService} from '../../services/attendanceService';
 import {studentService} from '../../services/studentService';
 import {classService} from '../../services/classService';
@@ -102,6 +102,25 @@ export const AttendancePage: React.FC = () => {
             loadAttendanceByDate();
         }
     }, [selectedDate]);
+
+    // Auto-refresh attendance every 30s so other accounts' scans become visible
+    // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
+    const silentRefresh = useCallback(async () => {
+        if (!selectedClass) return;
+        try {
+            const response = await attendanceService.getAttendanceByDate(selectedDate);
+            if (response.success) {
+                setAttendances(response.data);
+            }
+        } catch {
+            // silent — don't surface background refresh errors
+        }
+    }, [selectedDate, selectedClass]);
+
+    useEffect(() => {
+        const id = setInterval(silentRefresh, 30000);
+        return () => clearInterval(id);
+    }, [silentRefresh]);
 
     useEffect(() => {
         localStorage.setItem('attendanceSelectedDate', selectedDate);
