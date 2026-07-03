@@ -77,6 +77,9 @@ export const AttendancePage: React.FC = () => {
         late: number
     }>>({});
     const [lateThresholdMinutes, setLateThresholdMinutes] = useState<number>(7 * 60 + 40); // Default 7:40
+    // Holds QR-scanned records not yet saved to the server.
+    // Prevents silentRefresh (every 10 s) from overwriting optimistic local state.
+    const pendingRecords = useRef<Record<number, AttendanceRecord>>({});
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const {showToast} = useToast();
@@ -155,9 +158,14 @@ export const AttendancePage: React.FC = () => {
     }, [classStudents, selectedDate]);
 
     useEffect(() => {
-        // Initialize attendance data when class students or existing attendance changes
+        // Rebuild attendanceData from DB — but protect any pending QR scans that haven't
+        // been saved yet, otherwise silentRefresh (every 10 s) would overwrite them.
         const newAttendanceData: Record<number, AttendanceRecord> = {};
-        classStudents.forEach((student, index) => {
+        classStudents.forEach((student) => {
+            if (pendingRecords.current[student.id]) {
+                newAttendanceData[student.id] = pendingRecords.current[student.id];
+                return;
+            }
             const existingAttendance = attendances.find(a => a.student.id === student.id);
             newAttendanceData[student.id] = {
                 studentId: student.id,
@@ -381,6 +389,8 @@ export const AttendancePage: React.FC = () => {
             showToast('success', hasExistingAttendance
                 ? `Đã cập nhật điểm danh cho ${records.length} học sinh`
                 : `Đã lưu điểm danh cho ${records.length} học sinh`);
+            // Clear pending QR scans — data is now in DB, let the reload rebuild state cleanly
+            pendingRecords.current = {};
             loadAttendanceByDate();
             setSummaryNotes('');
         } catch (error: any) {
@@ -388,13 +398,7 @@ export const AttendancePage: React.FC = () => {
         }
     };
 
-    // Format a Date to "yyyy-MM-ddTHH:mm:ss" local time string for the backend
-    const toLocalIsoString = (d: Date): string => {
-        const pad = (n: number) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    };
-
-    // Format a Date to "HH:mm" for display
+    // Format a Date to "HH:mm" for display (24 h, no AM/PM)
     const toDisplayTime = (d: Date): string => {
         return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     };
@@ -435,7 +439,10 @@ export const AttendancePage: React.FC = () => {
             qrCode: student.qrCode || '',
             status: 'ACTIVE',
             attendanceStatus,
-            checkInTime: toDisplayTime(scanMoment),
+            // For 'existing': show the original recorded time, not the new scan time
+            checkInTime: scanType === 'existing'
+                ? (attendanceData[student.id]?.checkInTime || toDisplayTime(scanMoment))
+                : toDisplayTime(scanMoment),
         });
         setQrScanType(scanType);
         setQrDetectedAt(null);
@@ -446,17 +453,19 @@ export const AttendancePage: React.FC = () => {
     const handleConfirmAttendance = () => {
         if (!scannedStudent) return;
 
-        // Update local state immediately — no API call here; backend saves happen on "Lưu điểm danh"
+        // Update local state immediately — no API call here; backend saves happen on "Lưu điểm danh".
+        // Also register in pendingRecords so silentRefresh does not overwrite this entry.
         if (scannedStudent.id) {
-            setAttendanceData(prev => ({
-                ...prev,
-                [scannedStudent.id]: {
+            setAttendanceData(prev => {
+                const updated: AttendanceRecord = {
                     ...prev[scannedStudent.id],
                     present: true,
                     status: scannedStudent.attendanceStatus || 'ON_TIME',
                     checkInTime: scannedStudent.checkInTime,
-                }
-            }));
+                };
+                pendingRecords.current[scannedStudent.id] = updated;
+                return { ...prev, [scannedStudent.id]: updated };
+            });
         }
 
         showToast('success', `Điểm danh thành công: ${scannedStudent.christianName || ''} ${scannedStudent.fullName}`);
