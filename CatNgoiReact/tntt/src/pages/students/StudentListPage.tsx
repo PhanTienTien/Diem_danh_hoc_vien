@@ -18,6 +18,7 @@ export const StudentListPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('ALL');
+  const [classFilter, setClassFilter] = useState<number | 'ALL'>('ALL');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [showModal, setShowModal] = useState(false);
@@ -45,7 +46,12 @@ export const StudentListPage: React.FC = () => {
     }
   }, [canManageStudents, location.state]);
 
-  // Auto-search with debounce when searchTerm/page/statusFilter changes
+  // Reset to page 0 when filters change
+  useEffect(() => {
+    setPage(0);
+  }, [classFilter, statusFilter]);
+
+  // Auto-search with debounce when searchTerm/page/statusFilter/classFilter changes
   useEffect(() => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -62,7 +68,7 @@ export const StudentListPage: React.FC = () => {
         clearTimeout(debounceRef.current);
       }
     };
-  }, [searchTerm, page, statusFilter]);
+  }, [searchTerm, page, statusFilter, classFilter]);
 
   const loadClasses = async () => {
     try {
@@ -78,13 +84,23 @@ export const StudentListPage: React.FC = () => {
   const loadStudents = async () => {
     setIsLoading(true);
     try {
-      const params: any = { page, size: 10 };
-      if (statusFilter !== 'ALL') params.status = statusFilter;
-      
-      const response = await studentService.getAllStudents(params);
-      if (response.success) {
-        setStudents(response.data.content);
-        setTotalPages(response.data.totalPages);
+      if (classFilter !== 'ALL') {
+        const selectedClass = classes.find(c => c.id === classFilter);
+        const response = await studentService.getStudentsByClass(classFilter as number, selectedClass?.academicYear);
+        if (response.success) {
+          let data = response.data;
+          if (statusFilter !== 'ALL') data = data.filter(s => s.status === statusFilter);
+          setTotalPages(Math.max(1, Math.ceil(data.length / 10)));
+          setStudents(data.slice(page * 10, (page + 1) * 10));
+        }
+      } else {
+        const params: any = { page, size: 10 };
+        if (statusFilter !== 'ALL') params.status = statusFilter;
+        const response = await studentService.getAllStudents(params);
+        if (response.success) {
+          setStudents(response.data.content);
+          setTotalPages(response.data.totalPages);
+        }
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách học sinh');
@@ -98,16 +114,32 @@ export const StudentListPage: React.FC = () => {
       loadStudents();
       return;
     }
-    
+
     setIsLoading(true);
     try {
-      const params: any = { keyword: searchTerm, page, size: 10 };
-      if (statusFilter !== 'ALL') params.status = statusFilter;
-      
-      const response = await studentService.searchStudents(params);
-      if (response.success) {
-        setStudents(response.data.content);
-        setTotalPages(response.data.totalPages);
+      if (classFilter !== 'ALL') {
+        const selectedClass = classes.find(c => c.id === classFilter);
+        const response = await studentService.getStudentsByClass(classFilter as number, selectedClass?.academicYear);
+        if (response.success) {
+          const kw = searchTerm.toLowerCase();
+          let data = response.data.filter(s =>
+            s.fullName.toLowerCase().includes(kw) ||
+            s.studentCode.toLowerCase().includes(kw) ||
+            (s.christianName?.toLowerCase().includes(kw)) ||
+            (s.parentPhone?.includes(kw))
+          );
+          if (statusFilter !== 'ALL') data = data.filter(s => s.status === statusFilter);
+          setTotalPages(Math.max(1, Math.ceil(data.length / 10)));
+          setStudents(data.slice(page * 10, (page + 1) * 10));
+        }
+      } else {
+        const params: any = { keyword: searchTerm, page, size: 10 };
+        if (statusFilter !== 'ALL') params.status = statusFilter;
+        const response = await studentService.searchStudents(params);
+        if (response.success) {
+          setStudents(response.data.content);
+          setTotalPages(response.data.totalPages);
+        }
       }
     } catch (error: any) {
       showToast('error', error.response?.data?.message || 'Lỗi khi tìm kiếm');
@@ -216,8 +248,8 @@ export const StudentListPage: React.FC = () => {
           <CardTitle>Danh Sách Học Sinh</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-4">
-            <div className="relative flex-1">
+          <div className="flex gap-4 mb-4 flex-wrap">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <Input
                 placeholder="Tìm kiếm theo tên, mã, số điện thoại..."
@@ -235,6 +267,18 @@ export const StudentListPage: React.FC = () => {
               <option value="ACTIVE">Đang hoạt động</option>
               <option value="GRADUATED">Đã tốt nghiệp</option>
               <option value="INACTIVE">Dừng hoạt động</option>
+            </select>
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value === 'ALL' ? 'ALL' : parseInt(e.target.value))}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Tất cả lớp</option>
+              {classes.map(cls => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.className} ({cls.academicYear})
+                </option>
+              ))}
             </select>
             {canManageStudents && (
               <Button onClick={() => { setEditingStudent(null); setShowModal(true); }}>

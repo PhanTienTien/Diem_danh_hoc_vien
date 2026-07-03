@@ -17,6 +17,7 @@ export const GlvListPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [positionFilter, setPositionFilter] = useState<'ALL' | TeacherPosition>('ALL');
+    const [classFilter, setClassFilter] = useState<string>('ALL');
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
     const [showModal, setShowModal] = useState(false);
@@ -31,7 +32,7 @@ export const GlvListPage: React.FC = () => {
 
     useEffect(() => {
         setPage(0);
-    }, [searchTerm, positionFilter]);
+    }, [searchTerm, positionFilter, classFilter]);
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
@@ -43,7 +44,7 @@ export const GlvListPage: React.FC = () => {
         }, 300);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [searchTerm, page, positionFilter]);
+    }, [searchTerm, page, positionFilter, classFilter]);
 
     const loadGlvs = async () => {
         setIsLoading(true);
@@ -53,6 +54,9 @@ export const GlvListPage: React.FC = () => {
                 let filteredData = response.data;
                 if (positionFilter !== 'ALL') {
                     filteredData = filteredData.filter((glv) => glv.position === positionFilter);
+                }
+                if (classFilter !== 'ALL') {
+                    filteredData = filteredData.filter((glv) => glv.responsibleClass === classFilter);
                 }
 
                 const totalPageCount = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE));
@@ -93,6 +97,9 @@ export const GlvListPage: React.FC = () => {
                 let filteredData = response.data;
                 if (positionFilter !== 'ALL') {
                     filteredData = filteredData.filter((glv) => glv.position === positionFilter);
+                }
+                if (classFilter !== 'ALL') {
+                    filteredData = filteredData.filter((glv) => glv.responsibleClass === classFilter);
                 }
 
                 const totalPageCount = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE));
@@ -182,8 +189,8 @@ export const GlvListPage: React.FC = () => {
                     <CardTitle>Danh Sách Giáo Lý Viên</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="mb-4 flex gap-4">
-                        <div className="relative flex-1">
+                    <div className="mb-4 flex flex-wrap gap-4">
+                        <div className="relative flex-1 min-w-[200px]">
                             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-gray-400"/>
                             <Input
                                 placeholder="Tìm kiếm theo tên, email, số điện thoại..."
@@ -202,6 +209,18 @@ export const GlvListPage: React.FC = () => {
                             <option value="GLV">GLV</option>
                             <option value="HUYNH_TRUONG">Huynh trưởng</option>
                             <option value="TRUONG_XU_DOAN">Trưởng Xứ đoàn</option>
+                        </select>
+                        <select
+                            value={classFilter}
+                            onChange={(e) => setClassFilter(e.target.value)}
+                            className="rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="ALL">Tất cả lớp</option>
+                            {classes.map(cls => (
+                                <option key={cls.id} value={cls.className}>
+                                    {cls.className} ({cls.academicYear})
+                                </option>
+                            ))}
                         </select>
                         {hasLeadershipPosition && (
                             <Button
