@@ -107,12 +107,15 @@ public class AttendanceServiceImpl implements AttendanceService {
             attendance = existingAttendance.get();
             AttendanceStatus finalStatus = status;
             if (status == AttendanceStatus.PRESENT) {
-                if (attendance.getCheckInTime() != null) {
-                    // Student has a prior QR scan time — recalculate status from that time
+                if (attendance.getCheckInTime() != null
+                        && attendance.getStatus() != AttendanceStatus.ABSENT) {
+                    // Prior record has a real QR scan time — recalculate status from it.
+                    // ABSENT records also carry a checkInTime (= GLV save time, not scan time),
+                    // so exclude them to avoid using an irrelevant timestamp.
                     finalStatus = attendance.getCheckInTime().toLocalTime().isAfter(lateThreshold)
                             ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
                 } else {
-                    // No QR scan — manual PRESENT: use class startTime, status stays PRESENT
+                    // No real scan time (was ABSENT or checkInTime is null) — use config startTime
                     attendance.setCheckInTime(manualCheckInTime);
                     finalStatus = AttendanceStatus.PRESENT;
                 }
