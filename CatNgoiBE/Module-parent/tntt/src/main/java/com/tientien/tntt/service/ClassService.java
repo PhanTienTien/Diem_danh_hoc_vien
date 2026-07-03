@@ -6,6 +6,7 @@ import com.tientien.tntt.dto.ClassDTO;
 import com.tientien.tntt.dto.CreateClassRequest;
 import com.tientien.tntt.dto.UpdateClassRequest;
 import com.tientien.tntt.entity.Class;
+import com.tientien.tntt.entity.GLV;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -28,4 +29,8 @@ public interface ClassService {
     ResponseEntity<ApiResponse<ClassAttendanceSummaryDTO>> getClassAttendanceSummary(Long id, LocalDate startDate, LocalDate endDate);
 
     ResponseEntity<ApiResponse<List<ClassDTO>>> getClassesWithoutAttendanceForToday();
+
+    ResponseEntity<ApiResponse<GLV>> assignGlvToClass(Long classId, Long glvId, String updatedBy);
+
+    ResponseEntity<ApiResponse<String>> removeGlvFromClass(Long classId, Long glvId, String updatedBy);
 }

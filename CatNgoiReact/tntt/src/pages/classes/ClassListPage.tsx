@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { classService } from '../../services/classService';
+import { glvService } from '../../services/glvService';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../hooks/usePermissions';
-import { Search, Plus, Edit, Trash2, Users, Eye, UserPlus } from 'lucide-react';
-import type { Class, CreateClassRequest } from '../../types';
+import { Search, Plus, Edit, Trash2, Users, Eye, UserPlus, UserCheck } from 'lucide-react';
+import type { Class, CreateClassRequest, GLV } from '../../types';
 
 export const ClassListPage: React.FC = () => {
   const [classes, setClasses] = useState<Class[]>([]);
@@ -21,6 +22,8 @@ export const ClassListPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingClass, setEditingClass] = useState<Class | null>(null);
   const [viewingClass, setViewingClass] = useState<Class | null>(null);
+  const [assigningClass, setAssigningClass] = useState<Class | null>(null);
+  const [showAssignModal, setShowAssignModal] = useState(false);
   const { showToast } = useToast();
   const { canCreate, canEdit, canDelete, isUser } = usePermissions();
   const navigate = useNavigate();
@@ -185,14 +188,24 @@ export const ClassListPage: React.FC = () => {
                         <td className="p-3">
                           <div className="flex gap-2">
                             {!isUser && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
-                                title="Thêm học sinh vào lớp"
-                              >
-                                <UserPlus className="w-4 h-4" />
-                              </Button>
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
+                                  title="Thêm học sinh vào lớp"
+                                >
+                                  <UserPlus className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => { setAssigningClass(cls); setShowAssignModal(true); }}
+                                  title="Phân công GLV quản lý lớp"
+                                >
+                                  <UserCheck className="w-4 h-4" />
+                                </Button>
+                              </>
                             )}
                             {canEdit ? (
                               <>
@@ -258,6 +271,15 @@ export const ClassListPage: React.FC = () => {
           />
         )}
       </Modal>
+
+      {assigningClass && (
+        <GlvAssignModal
+          isOpen={showAssignModal}
+          classData={assigningClass}
+          onClose={() => { setShowAssignModal(false); setAssigningClass(null); }}
+          onSaved={loadClasses}
+        />
+      )}
     </div>
   );
 };
@@ -342,6 +364,123 @@ const ClassForm: React.FC<{
         {!readOnly && <Button type="submit">Lưu</Button>}
       </div>
     </form>
+  );
+};
+
+const GlvAssignModal: React.FC<{
+  isOpen: boolean;
+  classData: Class;
+  onClose: () => void;
+  onSaved: () => void;
+}> = ({ isOpen, classData, onClose, onSaved }) => {
+  const [allGlvs, setAllGlvs] = useState<GLV[]>([]);
+  const [assignedIds, setAssignedIds] = useState<Set<number>>(new Set());
+  const [originalIds, setOriginalIds] = useState<Set<number>>(new Set());
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setIsLoading(true);
+    Promise.all([
+      glvService.getAllGlvs({ size: 1000 }),
+      classService.getClassGlvs(classData.id),
+    ])
+      .then(([glvsRes, assignedRes]) => {
+        if (glvsRes.success) setAllGlvs(glvsRes.data as GLV[]);
+        if (assignedRes.success) {
+          const ids = new Set<number>(assignedRes.data.map((g: GLV) => g.id));
+          setAssignedIds(ids);
+          setOriginalIds(new Set(ids));
+        }
+      })
+      .catch(() => showToast('error', 'Lỗi khi tải danh sách GLV'))
+      .finally(() => setIsLoading(false));
+  }, [isOpen, classData.id]);
+
+  const handleToggle = (glvId: number) => {
+    setAssignedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(glvId)) next.delete(glvId);
+      else next.add(glvId);
+      return next;
+    });
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const toAssign = [...assignedIds].filter(id => !originalIds.has(id));
+      const toRemove = [...originalIds].filter(id => !assignedIds.has(id));
+
+      await Promise.all([
+        ...toAssign.map(id => classService.assignGlv(classData.id, id)),
+        ...toRemove.map(id => classService.removeGlv(classData.id, id)),
+      ]);
+
+      showToast('success', 'Cập nhật phân công GLV thành công');
+      onSaved();
+      onClose();
+    } catch (error: any) {
+      showToast('error', error.response?.data?.message || 'Lỗi khi phân công GLV');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Phân công GLV - ${classData.className} (${classData.academicYear})`}
+    >
+      {isLoading ? (
+        <div className="text-center py-8">Đang tải...</div>
+      ) : (
+        <>
+          <p className="text-sm text-gray-500 mb-3">
+            Chọn các GLV có thể quản lý lớp này. GLV được chọn sẽ thấy lớp này khi đăng nhập.
+          </p>
+          <div className="space-y-1 max-h-80 overflow-y-auto border rounded p-2">
+            {allGlvs.length === 0 ? (
+              <p className="text-center text-gray-400 py-4">Không có GLV nào trong hệ thống</p>
+            ) : (
+              allGlvs.map(glv => (
+                <label
+                  key={glv.id}
+                  className="flex items-start gap-3 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={assignedIds.has(glv.id)}
+                    onChange={() => handleToggle(glv.id)}
+                    className="mt-1 h-4 w-4 accent-blue-600"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-medium text-sm">
+                      {glv.christianName ? `${glv.christianName} ` : ''}{glv.fullName}
+                    </div>
+                    <div className="text-xs text-gray-500">{glv.email}</div>
+                    {glv.responsibleClass && glv.responsibleClass !== classData.className && (
+                      <div className="text-xs text-orange-500">
+                        Hiện phụ trách: {glv.responsibleClass}
+                      </div>
+                    )}
+                  </div>
+                </label>
+              ))
+            )}
+          </div>
+          <div className="flex gap-2 justify-end mt-4">
+            <Button variant="outline" onClick={onClose} disabled={isSaving}>Hủy</Button>
+            <Button onClick={handleSave} disabled={isSaving}>
+              {isSaving ? 'Đang lưu...' : 'Lưu'}
+            </Button>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 };
 
