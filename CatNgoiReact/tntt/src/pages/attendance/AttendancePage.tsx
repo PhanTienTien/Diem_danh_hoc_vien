@@ -61,8 +61,12 @@ export const AttendancePage: React.FC = () => {
     const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [selectedDate, setSelectedDate] = useState(() => {
+        const today = new Date().toISOString().split('T')[0];
         const savedDate = localStorage.getItem('attendanceSelectedDate');
-        return savedDate || new Date().toISOString().split('T')[0];
+        const savedOn = localStorage.getItem('attendanceSelectedDateSavedOn');
+        // Only reuse the saved date if it was saved today (e.g. reload while reviewing
+        // a specific date). A pick from a previous day is stale — default to today.
+        return savedDate && savedOn === today ? savedDate : today;
     });
     const [statusFilter, setStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
     const [showModal, setShowModal] = useState(false);
@@ -84,6 +88,14 @@ export const AttendancePage: React.FC = () => {
     // Holds QR-scanned records not yet saved to the server.
     // Prevents silentRefresh (every 10 s) from overwriting optimistic local state.
     const pendingRecords = useRef<Record<number, AttendanceRecord>>({});
+    // Always holds the current selectedDate. Async attendance fetches capture the date
+    // they were requested for and compare against this ref before applying their result,
+    // so a slow/out-of-order response for a date the user has since navigated away from
+    // can never overwrite the table with the wrong day's data.
+    const currentSelectedDateRef = useRef(selectedDate);
+    useEffect(() => {
+        currentSelectedDateRef.current = selectedDate;
+    }, [selectedDate]);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const {showToast} = useToast();
@@ -125,9 +137,10 @@ export const AttendancePage: React.FC = () => {
     // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
     const silentRefresh = useCallback(async () => {
         if (!selectedClass) return;
+        const requestDate = selectedDate;
         try {
-            const response = await attendanceService.getAttendanceByDate(selectedDate);
-            if (response.success) {
+            const response = await attendanceService.getAttendanceByDate(requestDate);
+            if (response.success && currentSelectedDateRef.current === requestDate) {
                 setAttendances(response.data);
             }
         } catch {
@@ -142,14 +155,30 @@ export const AttendancePage: React.FC = () => {
 
     useEffect(() => {
         localStorage.setItem('attendanceSelectedDate', selectedDate);
+        localStorage.setItem('attendanceSelectedDateSavedOn', new Date().toISOString().split('T')[0]);
     }, [selectedDate]);
+
+    // If the tab is left open across midnight, roll selectedDate forward to the new
+    // day — but only when the user was still viewing "today"; a manually picked past
+    // date should not be overridden just because the calendar day advanced.
+    useEffect(() => {
+        const todayAtEffectStart = new Date().toISOString().split('T')[0];
+        const id = setInterval(() => {
+            const currentToday = new Date().toISOString().split('T')[0];
+            if (currentToday !== todayAtEffectStart) {
+                setSelectedDate(prev => (prev === todayAtEffectStart ? currentToday : prev));
+            }
+        }, 60000);
+        return () => clearInterval(id);
+    }, []);
 
     useEffect(() => {
         if (selectedClass && classes.length > 0) {
             loadClassStudents(selectedClass);
             // Silent refresh so Account B sees records saved by Account A
-            attendanceService.getAttendanceByDate(selectedDate)
-                .then(r => { if (r.success) setAttendances(r.data); })
+            const requestDate = selectedDate;
+            attendanceService.getAttendanceByDate(requestDate)
+                .then(r => { if (r.success && currentSelectedDateRef.current === requestDate) setAttendances(r.data); })
                 .catch(() => {});
         } else {
             setClassStudents([]);
@@ -234,9 +263,13 @@ export const AttendancePage: React.FC = () => {
     };
 
     const loadAttendanceByDate = async () => {
+        const requestDate = selectedDate;
         setIsLoading(true);
         try {
-            const response = await attendanceService.getAttendanceByDate(selectedDate);
+            const response = await attendanceService.getAttendanceByDate(requestDate);
+            // Discard the response if the user has since switched to a different date —
+            // otherwise a slow request for the old date can overwrite the new date's data.
+            if (currentSelectedDateRef.current !== requestDate) return;
             if (response.success) {
                 let filteredData = response.data;
                 // Always load all attendance data, filter only for display
@@ -244,9 +277,13 @@ export const AttendancePage: React.FC = () => {
                 setAttendances(filteredData);
             }
         } catch (error: any) {
-            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
+            if (currentSelectedDateRef.current === requestDate) {
+                showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
+            }
         } finally {
-            setIsLoading(false);
+            if (currentSelectedDateRef.current === requestDate) {
+                setIsLoading(false);
+            }
         }
     };
 
