@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 public class AttendanceRecordRequest {
@@ -20,6 +21,11 @@ public class AttendanceRecordRequest {
 
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate attendanceDate;
+
+    // Real QR scan time — set only for records confirmed via QR re-scan, so the
+    // server can update the persisted check-in time to the latest scan/confirm.
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime checkInTime;
 
     // Manual getters and setters to bypass Lombok issues
     public Long getStudentId() {
@@ -52,5 +58,13 @@ public class AttendanceRecordRequest {
 
     public void setAttendanceDate(LocalDate attendanceDate) {
         this.attendanceDate = attendanceDate;
+    }
+
+    public LocalDateTime getCheckInTime() {
+        return checkInTime;
+    }
+
+    public void setCheckInTime(LocalDateTime checkInTime) {
+        this.checkInTime = checkInTime;
     }
 }

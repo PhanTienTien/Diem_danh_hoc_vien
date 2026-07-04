@@ -41,6 +41,10 @@ type AttendanceRecord = {
     notes: string;
     checkInTime?: string;
     isExisting?: boolean;
+    // True only when checkInTime came from a real QR scan/confirm — controls whether
+    // checkInTime is sent to the backend, since manual checkbox toggles must not
+    // affect the persisted check-in time (see doRecordAttendance on the backend).
+    isQrScanned?: boolean;
 };
 
 type ScannedStudentData = Student & {
@@ -333,6 +337,9 @@ export const AttendancePage: React.FC = () => {
                     status: field === 'present' && value
                         ? (isLate ? 'LATE' : 'ON_TIME')
                         : (field === 'status' ? value : prev[studentId]?.status),
+                    // Manual checkbox toggle is not a QR scan — the new checkInTime it
+                    // sets above must stay display-only and not reach the backend.
+                    isQrScanned: field === 'present' ? false : prev[studentId]?.isQrScanned,
                 }
             };
         });
@@ -362,6 +369,11 @@ export const AttendancePage: React.FC = () => {
                     : 'ABSENT' as const,
                 notes: record.notes,
                 attendanceDate: selectedDate,
+                // Only forward checkInTime for real QR scans — the server uses it to refresh
+                // the persisted check-in time on re-scan of an already-checked-in student.
+                checkInTime: record.isQrScanned && record.checkInTime
+                    ? `${selectedDate}T${record.checkInTime}:00`
+                    : undefined,
             }));
 
             if (records.length === 0) {
@@ -439,10 +451,7 @@ export const AttendancePage: React.FC = () => {
             qrCode: student.qrCode || '',
             status: 'ACTIVE',
             attendanceStatus,
-            // For 'existing': show the original recorded time, not the new scan time
-            checkInTime: scanType === 'existing'
-                ? (attendanceData[student.id]?.checkInTime || toDisplayTime(scanMoment))
-                : toDisplayTime(scanMoment),
+            checkInTime: toDisplayTime(scanMoment),
         });
         setQrScanType(scanType);
         setQrDetectedAt(null);
@@ -462,6 +471,7 @@ export const AttendancePage: React.FC = () => {
                     present: true,
                     status: scannedStudent.attendanceStatus || 'ON_TIME',
                     checkInTime: scannedStudent.checkInTime,
+                    isQrScanned: true,
                 };
                 pendingRecords.current[scannedStudent.id] = updated;
                 return { ...prev, [scannedStudent.id]: updated };
@@ -475,9 +485,7 @@ export const AttendancePage: React.FC = () => {
     };
 
     const handleRejectAttendance = () => {
-        if (qrScanType !== 'existing') {
-            showToast('info', 'Đã từ chối điểm danh');
-        }
+        showToast('info', 'Đã từ chối điểm danh');
         setShowConfirmModal(false);
         setScannedStudent(null);
         setQrScanType('new');
@@ -914,7 +922,7 @@ export const AttendancePage: React.FC = () => {
                         {qrScanType === 'existing' && (
                             <div className="px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 flex items-center gap-2">
                                 <CheckCircle className="w-4 h-4 flex-shrink-0"/>
-                                Học viên đã điểm danh rồi — thông tin bên dưới là bản ghi hiện tại
+                                Học viên đã điểm danh rồi — xác nhận sẽ cập nhật thời gian theo lần quét mới nhất
                             </div>
                         )}
                         <div className="bg-blue-50 p-4 rounded-lg">
@@ -938,7 +946,7 @@ export const AttendancePage: React.FC = () => {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">
-                                        {qrScanType === 'existing' ? 'Thời gian ghi nhận:' : qrScanType === 'updated' ? 'Thời gian điểm danh mới:' : 'Thời gian quét:'}
+                                        {qrScanType === 'existing' ? 'Thời gian quét mới:' : qrScanType === 'updated' ? 'Thời gian điểm danh mới:' : 'Thời gian quét:'}
                                     </span>
                                     <span
                                         className="font-medium text-green-600">{scannedStudent.checkInTime}</span>
@@ -955,18 +963,13 @@ export const AttendancePage: React.FC = () => {
                         </div>
 
                         <div className="flex gap-3 justify-end">
-                            {qrScanType !== 'existing' && (
-                                <Button onClick={handleRejectAttendance} variant="outline">
-                                    <XCircle className="w-4 h-4 mr-2"/>
-                                    Từ chối
-                                </Button>
-                            )}
-                            <Button
-                                onClick={qrScanType === 'existing' ? handleRejectAttendance : handleConfirmAttendance}
-                                variant="primary"
-                            >
+                            <Button onClick={handleRejectAttendance} variant="outline">
+                                <XCircle className="w-4 h-4 mr-2"/>
+                                Từ chối
+                            </Button>
+                            <Button onClick={handleConfirmAttendance} variant="primary">
                                 <CheckCircle className="w-4 h-4 mr-2"/>
-                                {qrScanType === 'existing' ? 'Đóng' : 'Xác nhận điểm danh'}
+                                Xác nhận điểm danh
                             </Button>
                         </div>
                     </div>
