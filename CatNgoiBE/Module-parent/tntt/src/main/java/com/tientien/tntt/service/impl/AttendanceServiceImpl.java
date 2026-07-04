@@ -86,6 +86,10 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
     
     private Attendance doRecordAttendance(Long studentId, AttendanceStatus status, String notes, String recordedBy, LocalDate date) {
+        return doRecordAttendance(studentId, status, notes, recordedBy, date, null);
+    }
+
+    private Attendance doRecordAttendance(Long studentId, AttendanceStatus status, String notes, String recordedBy, LocalDate date, LocalDateTime scanCheckInTime) {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
 
@@ -108,7 +112,12 @@ public class AttendanceServiceImpl implements AttendanceService {
             attendance.setStudent(student); // replace lazy proxy with eagerly-loaded entity
             AttendanceStatus finalStatus = status;
             if (status == AttendanceStatus.PRESENT) {
-                if (attendance.getCheckInTime() != null
+                if (scanCheckInTime != null) {
+                    // Re-scanned via QR — always refresh to the latest scan/confirm time
+                    attendance.setCheckInTime(scanCheckInTime);
+                    finalStatus = scanCheckInTime.toLocalTime().isAfter(lateThreshold)
+                            ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+                } else if (attendance.getCheckInTime() != null
                         && attendance.getStatus() != AttendanceStatus.ABSENT) {
                     // Prior record has a real QR scan time — recalculate status from it.
                     // ABSENT records also carry a checkInTime (= GLV save time, not scan time),
@@ -129,8 +138,9 @@ public class AttendanceServiceImpl implements AttendanceService {
             AttendanceStatus finalStatus = status;
             LocalDateTime checkInTime;
             if (status == null || status == AttendanceStatus.PRESENT) {
-                // Use class startTime so status isn't affected by when GLV presses save
-                checkInTime = manualCheckInTime;
+                // Real QR scan time takes priority; otherwise use class startTime so
+                // status isn't affected by when GLV presses save
+                checkInTime = scanCheckInTime != null ? scanCheckInTime : manualCheckInTime;
                 finalStatus = checkInTime.toLocalTime().isAfter(lateThreshold)
                         ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
             } else {
@@ -277,7 +287,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                         LocalDate date = request.getAttendanceDate() != null
                                 ? request.getAttendanceDate()
                                 : LocalDate.now();
-                        return doRecordAttendance(request.getStudentId(), request.getStatus(), request.getNotes(), recordedBy, date);
+                        return doRecordAttendance(request.getStudentId(), request.getStatus(), request.getNotes(), recordedBy, date, request.getCheckInTime());
                     } catch (Exception e) {
                         log.warn("Failed to record attendance for student {}: {}",
                                 request.getStudentId(), e.getMessage());
