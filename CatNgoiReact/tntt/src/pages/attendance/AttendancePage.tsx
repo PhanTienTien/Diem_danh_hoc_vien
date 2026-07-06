@@ -364,13 +364,20 @@ export const AttendancePage: React.FC = () => {
 
             const records = Object.values(attendanceData).map(record => ({
                 studentId: record.studentId,
-                status: record.present
-                    ? (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const)
-                    : 'ABSENT' as const,
+                // For QR-scanned records, always send PRESENT and let the backend derive
+                // LATE/PRESENT from checkInTime against its own (always current) config —
+                // the client's lateThresholdMinutes is only a preview and can be stale if
+                // the config changed after this tab was loaded (see loadAttendanceConfig).
+                // Manual status overrides (checkbox/dropdown, no QR scan involved) are sent as-is.
+                status: !record.present
+                    ? 'ABSENT' as const
+                    : record.isQrScanned
+                        ? 'PRESENT' as const
+                        : (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const),
                 notes: record.notes,
                 attendanceDate: selectedDate,
                 // Only forward checkInTime for real QR scans — the server uses it to refresh
-                // the persisted check-in time on re-scan of an already-checked-in student.
+                // the persisted check-in time (and recalculate status) on re-scan.
                 checkInTime: record.isQrScanned && record.checkInTime
                     ? `${selectedDate}T${record.checkInTime}:00`
                     : undefined,
@@ -493,6 +500,9 @@ export const AttendancePage: React.FC = () => {
     };
 
     const startQrScanner = async () => {
+        // Refresh the late-threshold config every time the scanner opens — it may have
+        // changed since this tab was loaded (e.g. an admin updating it from another device).
+        loadAttendanceConfig();
         try {
             const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
             if (videoRef.current) {
