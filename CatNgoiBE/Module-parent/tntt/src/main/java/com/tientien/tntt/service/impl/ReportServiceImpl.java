@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -531,6 +532,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getTopAttendanceStudents(
             LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
         try {
@@ -556,6 +558,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getLowAttendanceStudents(
             LocalDate startDate, LocalDate endDate, String academicYear, Long classId) {
         try {
