@@ -19,19 +19,9 @@ public class StudentRankingDTO {
     private Double attendanceRate;
     private Long attendedSessions;
     private Long totalSessions;
+    // Effective absence count for the school year (2 EXCUSED absences count as 1 ABSENT,
+    // per org policy of a 3-absence cap). Drives ranking/eligibility for both the
+    // top-attendance and needs-improvement lists — see ReportServiceImpl.buildRankingData.
+    private Long absentCount;
     private Integer rank;
-
-    // Constructor for JPQL queries (rank is not included in the query)
-    public StudentRankingDTO(Long studentId, String studentCode, String fullName, String className,
-                            String academicYear, Double attendanceRate, Long attendedSessions, Long totalSessions) {
-        this.studentId = studentId;
-        this.studentCode = studentCode;
-        this.fullName = fullName;
-        this.className = className;
-        this.academicYear = academicYear;
-        this.attendanceRate = attendanceRate;
-        this.attendedSessions = attendedSessions;
-        this.totalSessions = totalSessions;
-        this.rank = null;
-    }
 }

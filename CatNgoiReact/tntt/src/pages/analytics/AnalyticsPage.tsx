@@ -53,16 +53,12 @@ const AnalyticsPage = () => {
         reportService.getLowAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
       ]);
       
-      const topData = topRes.success ? topRes.data : [];
-      setTopStudents(topData);
-
-      if (lowRes.success) {
-        const topIds = new Set(topData.map((s) => s.studentId));
-        const filtered = lowRes.data.filter(
-          (s) => (s.attendanceRate ?? 0) < 100 && !topIds.has(s.studentId)
-        );
-        setLowStudents(filtered);
-      }
+      // Top and "needs improvement" now measure different things (fewest effective
+      // absences vs. having at least one), computed independently by the backend over
+      // the whole school year — a student can legitimately appear in both, so neither
+      // list is filtered against the other here anymore.
+      setTopStudents(topRes.success ? topRes.data : []);
+      setLowStudents(lowRes.success ? lowRes.data : []);
       
       if (selectedClassId) {
         const classRes = await classService.getClassAttendanceSummary(selectedClassId, startDate, endDate);
@@ -219,6 +215,10 @@ const AnalyticsPage = () => {
               <TrendingUp className="w-6 h-6 text-green-600" />
               <h2 className="text-xl font-semibold">Top Đi Học Nhiều Nhất</h2>
             </div>
+            <p className="text-sm text-gray-500 mb-4">
+              Xếp theo số buổi vắng ít nhất trong năm học {academicYear} (2 buổi có phép tính bằng 1 buổi vắng),
+              không phụ thuộc khoảng ngày đã chọn ở trên.
+            </p>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
@@ -229,6 +229,7 @@ const AnalyticsPage = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vắng (quy đổi)</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -250,6 +251,7 @@ const AnalyticsPage = () => {
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                         {student.attendedSessions}/{student.totalSessions}
                       </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.absentCount}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -263,6 +265,9 @@ const AnalyticsPage = () => {
               <TrendingDown className="w-6 h-6 text-red-600" />
               <h2 className="text-xl font-semibold">Cần Cải Thiện Chuyên Cần</h2>
             </div>
+            <p className="text-sm text-gray-500 mb-4">
+              Học sinh có từ 1 buổi vắng (quy đổi) trở lên trong năm học {academicYear} — tối đa cho phép 3 buổi.
+            </p>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
@@ -273,6 +278,7 @@ const AnalyticsPage = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vắng (quy đổi)</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -294,6 +300,7 @@ const AnalyticsPage = () => {
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                         {student.attendedSessions}/{student.totalSessions}
                       </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.absentCount}</td>
                     </tr>
                   ))}
                 </tbody>

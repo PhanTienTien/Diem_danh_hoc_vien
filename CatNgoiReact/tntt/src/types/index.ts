@@ -288,6 +288,8 @@ export interface StudentRanking {
   attendanceRate: number;
   attendedSessions: number;
   totalSessions: number;
+  // Effective absences for the school year (2 excused absences count as 1)
+  absentCount: number;
   rank: number;
 }
 

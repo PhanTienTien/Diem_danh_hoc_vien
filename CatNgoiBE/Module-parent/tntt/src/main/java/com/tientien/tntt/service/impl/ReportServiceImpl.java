@@ -534,17 +534,20 @@ public class ReportServiceImpl implements ReportService {
     public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getTopAttendanceStudents(
             LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
         try {
-            org.springframework.data.domain.Pageable pageable = 
-                org.springframework.data.domain.PageRequest.of(0, limit);
-            
-            List<StudentRankingDTO> topStudents = attendanceRepository
-                .findTopAttendanceStudents(startDate, endDate, academicYear, classId, pageable);
-            
-            // Add rank
+            // Org policy: rank by fewest effective absences first (0-absence students fill
+            // the list before any 1-absence student is considered), tie-broken by most
+            // sessions attended. A student with a single absence out of a single session
+            // can no longer outrank a genuinely regular attendee just by hitting 100%.
+            List<StudentRankingDTO> topStudents = buildRankingData(academicYear, classId).stream()
+                    .sorted(Comparator.comparing(StudentRankingDTO::getAbsentCount)
+                            .thenComparing(Comparator.comparing(StudentRankingDTO::getAttendedSessions).reversed()))
+                    .limit(limit)
+                    .collect(Collectors.toList());
+
             for (int i = 0; i < topStudents.size(); i++) {
                 topStudents.get(i).setRank(i + 1);
             }
-            
+
             return ResponseEntity.ok(ApiResponse.success(topStudents));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
@@ -556,21 +559,82 @@ public class ReportServiceImpl implements ReportService {
     public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getLowAttendanceStudents(
             LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
         try {
-            org.springframework.data.domain.Pageable pageable = 
-                org.springframework.data.domain.PageRequest.of(0, limit);
-            
-            List<StudentRankingDTO> lowStudents = attendanceRepository
-                .findLowAttendanceStudents(startDate, endDate, academicYear, classId, pageable);
-            
-            // Add rank
+            // Org policy: max 3 absences allowed per school year (2 excused absences count
+            // as 1), so a single effective absence already warrants a warning — independent
+            // of whatever also appears in the top-attendance list.
+            List<StudentRankingDTO> lowStudents = buildRankingData(academicYear, classId).stream()
+                    .filter(s -> s.getAbsentCount() >= 1)
+                    .sorted(Comparator.comparing(StudentRankingDTO::getAbsentCount).reversed()
+                            .thenComparing(StudentRankingDTO::getAttendedSessions))
+                    .limit(limit)
+                    .collect(Collectors.toList());
+
             for (int i = 0; i < lowStudents.size(); i++) {
                 lowStudents.get(i).setRank(i + 1);
             }
-            
+
             return ResponseEntity.ok(ApiResponse.success(lowStudents));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("ERROR", "Failed to get low attendance students: " + e.getMessage()));
         }
+    }
+
+    /**
+     * Builds per-student attendance stats for the top/needs-improvement lists. Always spans
+     * the full school year (Aug 1 – Jul 31), regardless of any date range the caller uses for
+     * other reports, because the org's absence cap is a school-year policy, not a per-range one.
+     */
+    private List<StudentRankingDTO> buildRankingData(String academicYear, Long classId) {
+        LocalDate[] yearRange = academicYearRange(academicYear);
+        LocalDate yearStart = yearRange[0];
+        LocalDate yearEnd = yearRange[1];
+
+        List<Enrollment> enrollments = classId != null
+                ? enrollmentRepository.findByClassEntityIdAndAcademicYear(classId, academicYear)
+                : enrollmentRepository.findByAcademicYear(academicYear);
+
+        List<StudentRankingDTO> result = new ArrayList<>();
+        for (Enrollment enrollment : enrollments) {
+            Student student = enrollment.getStudent();
+            List<Attendance> attendances = attendanceRepository
+                    .findByStudentIdAndAttendanceDateBetween(student.getId(), yearStart, yearEnd);
+
+            long present = attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.PRESENT).count();
+            long late = attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.LATE).count();
+            long absent = attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.ABSENT).count();
+            long excused = attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.EXCUSED).count();
+            long total = attendances.size();
+            long attended = present + late;
+
+            // 2 excused absences count as 1 effective absence toward the 3-absence cap
+            long effectiveAbsence = absent + excused / 2;
+            double rate = total > 0 ? (attended * 100.0) / total : 0.0;
+
+            result.add(StudentRankingDTO.builder()
+                    .studentId(student.getId())
+                    .studentCode(student.getStudentCode())
+                    .fullName(student.getFullName())
+                    .className(enrollment.getClassEntity() != null ? enrollment.getClassEntity().getClassName() : null)
+                    .academicYear(academicYear)
+                    .attendanceRate(Math.round(rate * 10.0) / 10.0)
+                    .attendedSessions(attended)
+                    .totalSessions(total)
+                    .absentCount(effectiveAbsence)
+                    .build());
+        }
+        return result;
+    }
+
+    private LocalDate[] academicYearRange(String academicYear) {
+        int startYear;
+        try {
+            startYear = Integer.parseInt(academicYear.split("-")[0].trim());
+        } catch (Exception e) {
+            // Malformed academicYear string — fall back to whichever school year contains today
+            LocalDate now = LocalDate.now();
+            startYear = now.getMonthValue() >= 8 ? now.getYear() : now.getYear() - 1;
+        }
+        return new LocalDate[]{LocalDate.of(startYear, 8, 1), LocalDate.of(startYear + 1, 7, 31)};
     }
 }
