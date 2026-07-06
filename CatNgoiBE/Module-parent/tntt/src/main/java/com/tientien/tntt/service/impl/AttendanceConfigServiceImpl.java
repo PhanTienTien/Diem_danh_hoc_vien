@@ -133,6 +133,22 @@ public class AttendanceConfigServiceImpl implements AttendanceConfigService {
                         .body(ApiResponse.error("INVALID_TIME", "Late threshold must be after start time"));
             }
 
+            // Enforce the single-active-config invariant. Without this, activating a row
+            // that a stale client session still references (e.g. an old tab left open)
+            // would leave a previously-active row also marked active — and
+            // findFirstByIsActiveTrueOrderByCreatedAtDesc() picks the newest-by-creation
+            // row, which could silently be that older row's stale values instead of
+            // whatever was just saved here.
+            if (Boolean.TRUE.equals(isActive)) {
+                configRepository.findByIsActiveTrue().stream()
+                        .filter(other -> !other.getId().equals(id))
+                        .forEach(other -> {
+                            other.setIsActive(false);
+                            other.setUpdatedBy(updatedBy);
+                            configRepository.save(other);
+                        });
+            }
+
             AttendanceConfig saved = configRepository.save(config);
             logger.info("Attendance config {} updated by {}", id, updatedBy);
 
