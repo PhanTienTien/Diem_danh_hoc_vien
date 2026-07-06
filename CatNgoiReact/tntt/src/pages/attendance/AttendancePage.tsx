@@ -25,6 +25,7 @@ import {
 import QRCode from 'react-qr-code';
 import jsQR from 'jsqr';
 import type {Attendance, AttendanceStatus, Student, Class} from '../../types';
+import {toLocalDateString} from '../../utils/date';
 
 // Extract "HH:mm" from ISO datetime string like "2026-07-03T07:30:00".
 // Avoids new Date() parsing which some browsers treat as UTC instead of local time.
@@ -32,17 +33,6 @@ const formatTime = (isoString?: string | null): string => {
     if (!isoString) return '';
     const t = isoString.split('T')[1];
     return t ? t.substring(0, 5) : '';
-};
-
-// Local calendar date as "YYYY-MM-DD". Unlike `d.toISOString().split('T')[0]` (UTC),
-// this matches what the user actually sees on their clock — important for Vietnam
-// (UTC+7): toISOString() rolls the date back by one between 00:00 and 06:59 local
-// time, which is exactly when a GLV opens this page ahead of a ~7:30 Sunday session.
-const toLocalDateString = (d: Date): string => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
 };
 
 type AttendanceRecord = {
