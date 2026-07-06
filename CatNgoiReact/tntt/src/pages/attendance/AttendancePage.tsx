@@ -34,6 +34,17 @@ const formatTime = (isoString?: string | null): string => {
     return t ? t.substring(0, 5) : '';
 };
 
+// Local calendar date as "YYYY-MM-DD". Unlike `d.toISOString().split('T')[0]` (UTC),
+// this matches what the user actually sees on their clock — important for Vietnam
+// (UTC+7): toISOString() rolls the date back by one between 00:00 and 06:59 local
+// time, which is exactly when a GLV opens this page ahead of a ~7:30 Sunday session.
+const toLocalDateString = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 type AttendanceRecord = {
     studentId: number;
     present: boolean;
@@ -61,7 +72,7 @@ export const AttendancePage: React.FC = () => {
     const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [selectedDate, setSelectedDate] = useState(() => {
-        const today = new Date().toISOString().split('T')[0];
+        const today = toLocalDateString(new Date());
         const savedDate = localStorage.getItem('attendanceSelectedDate');
         const savedOn = localStorage.getItem('attendanceSelectedDateSavedOn');
         // Only reuse the saved date if it was saved today (e.g. reload while reviewing
@@ -178,16 +189,16 @@ export const AttendancePage: React.FC = () => {
 
     useEffect(() => {
         localStorage.setItem('attendanceSelectedDate', selectedDate);
-        localStorage.setItem('attendanceSelectedDateSavedOn', new Date().toISOString().split('T')[0]);
+        localStorage.setItem('attendanceSelectedDateSavedOn', toLocalDateString(new Date()));
     }, [selectedDate]);
 
     // If the tab is left open across midnight, roll selectedDate forward to the new
     // day — but only when the user was still viewing "today"; a manually picked past
     // date should not be overridden just because the calendar day advanced.
     useEffect(() => {
-        const todayAtEffectStart = new Date().toISOString().split('T')[0];
+        const todayAtEffectStart = toLocalDateString(new Date());
         const id = setInterval(() => {
-            const currentToday = new Date().toISOString().split('T')[0];
+            const currentToday = toLocalDateString(new Date());
             if (currentToday !== todayAtEffectStart) {
                 setSelectedDate(prev => (prev === todayAtEffectStart ? currentToday : prev));
             }
@@ -299,7 +310,10 @@ export const AttendancePage: React.FC = () => {
 
             for (let d = firstDay; d <= lastDay; d.setDate(d.getDate() + 1)) {
                 if (d.getDay() === 0) { // Sunday
-                    sundays.push(d.toISOString().split('T')[0]);
+                    // toLocalDateString, not toISOString — firstDay/d are local-midnight Date
+                    // objects, and toISOString (UTC) would shift them back a day for UTC+7,
+                    // turning every Sunday in this list into the preceding Saturday.
+                    sundays.push(toLocalDateString(d));
                 }
             }
 
