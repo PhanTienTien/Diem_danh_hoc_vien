@@ -61,8 +61,12 @@ export const AttendancePage: React.FC = () => {
     const [attendanceData, setAttendanceData] = useState<Record<number, AttendanceRecord>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [selectedDate, setSelectedDate] = useState(() => {
+        const today = new Date().toISOString().split('T')[0];
         const savedDate = localStorage.getItem('attendanceSelectedDate');
-        return savedDate || new Date().toISOString().split('T')[0];
+        const savedOn = localStorage.getItem('attendanceSelectedDateSavedOn');
+        // Only reuse the saved date if it was saved today (e.g. reload while reviewing
+        // a specific date). A pick from a previous day is stale — default to today.
+        return savedDate && savedOn === today ? savedDate : today;
     });
     const [statusFilter, setStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
     const [showModal, setShowModal] = useState(false);
@@ -84,6 +88,20 @@ export const AttendancePage: React.FC = () => {
     // Holds QR-scanned records not yet saved to the server.
     // Prevents silentRefresh (every 10 s) from overwriting optimistic local state.
     const pendingRecords = useRef<Record<number, AttendanceRecord>>({});
+    // Always holds the current selectedDate. Async attendance fetches capture the date
+    // they were requested for and compare against this ref before applying their result,
+    // so a slow/out-of-order response for a date the user has since navigated away from
+    // can never overwrite the table with the wrong day's data.
+    const currentSelectedDateRef = useRef(selectedDate);
+    useEffect(() => {
+        currentSelectedDateRef.current = selectedDate;
+    }, [selectedDate]);
+    // Monotonically increasing counter for getAttendanceByDate calls. Several places
+    // fire this request independently (mount, date change, class change, the 10s
+    // silentRefresh tick), so responses can arrive out of order. Each fetch captures
+    // the counter value at send time and only applies its response if no newer fetch
+    // has been issued since — an older, slower response can never overwrite a fresher one.
+    const attendanceFetchSeqRef = useRef(0);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const {showToast} = useToast();
@@ -121,19 +139,37 @@ export const AttendancePage: React.FC = () => {
         }
     }, [selectedDate]);
 
-    // Auto-refresh attendance every 10s so other accounts' scans become visible
-    // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
-    const silentRefresh = useCallback(async () => {
-        if (!selectedClass) return;
+    // Single guarded entry point for fetching attendance-by-date. Discards the response
+    // if either the user has since switched to a different date, or a newer fetch for
+    // the same date has been issued since (out-of-order response) — see attendanceFetchSeqRef.
+    const fetchAttendances = useCallback(async (date: string, opts?: { silent?: boolean }) => {
+        const silent = opts?.silent ?? false;
+        const seq = ++attendanceFetchSeqRef.current;
+        if (!silent) setIsLoading(true);
+        const isStale = () => seq !== attendanceFetchSeqRef.current || currentSelectedDateRef.current !== date;
         try {
-            const response = await attendanceService.getAttendanceByDate(selectedDate);
+            const response = await attendanceService.getAttendanceByDate(date);
+            if (isStale()) return;
             if (response.success) {
                 setAttendances(response.data);
             }
-        } catch {
-            // silent — don't surface background refresh errors
+        } catch (error: any) {
+            if (!isStale() && !silent) {
+                showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
+            }
+        } finally {
+            if (!isStale() && !silent) {
+                setIsLoading(false);
+            }
         }
-    }, [selectedDate, selectedClass]);
+    }, [showToast]);
+
+    // Auto-refresh attendance every 10s so other accounts' scans become visible
+    // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
+    const silentRefresh = useCallback(() => {
+        if (!selectedClass) return;
+        fetchAttendances(selectedDate, {silent: true});
+    }, [selectedDate, selectedClass, fetchAttendances]);
 
     useEffect(() => {
         const id = setInterval(silentRefresh, 10000);
@@ -142,15 +178,28 @@ export const AttendancePage: React.FC = () => {
 
     useEffect(() => {
         localStorage.setItem('attendanceSelectedDate', selectedDate);
+        localStorage.setItem('attendanceSelectedDateSavedOn', new Date().toISOString().split('T')[0]);
     }, [selectedDate]);
+
+    // If the tab is left open across midnight, roll selectedDate forward to the new
+    // day — but only when the user was still viewing "today"; a manually picked past
+    // date should not be overridden just because the calendar day advanced.
+    useEffect(() => {
+        const todayAtEffectStart = new Date().toISOString().split('T')[0];
+        const id = setInterval(() => {
+            const currentToday = new Date().toISOString().split('T')[0];
+            if (currentToday !== todayAtEffectStart) {
+                setSelectedDate(prev => (prev === todayAtEffectStart ? currentToday : prev));
+            }
+        }, 60000);
+        return () => clearInterval(id);
+    }, []);
 
     useEffect(() => {
         if (selectedClass && classes.length > 0) {
             loadClassStudents(selectedClass);
             // Silent refresh so Account B sees records saved by Account A
-            attendanceService.getAttendanceByDate(selectedDate)
-                .then(r => { if (r.success) setAttendances(r.data); })
-                .catch(() => {});
+            fetchAttendances(selectedDate, {silent: true});
         } else {
             setClassStudents([]);
             setAttendanceData({});
@@ -233,22 +282,7 @@ export const AttendancePage: React.FC = () => {
         }
     };
 
-    const loadAttendanceByDate = async () => {
-        setIsLoading(true);
-        try {
-            const response = await attendanceService.getAttendanceByDate(selectedDate);
-            if (response.success) {
-                let filteredData = response.data;
-                // Always load all attendance data, filter only for display
-
-                setAttendances(filteredData);
-            }
-        } catch (error: any) {
-            showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const loadAttendanceByDate = () => fetchAttendances(selectedDate);
 
     const loadMonthlyAttendance = async () => {
         if (!selectedClass || classStudents.length === 0) return;
