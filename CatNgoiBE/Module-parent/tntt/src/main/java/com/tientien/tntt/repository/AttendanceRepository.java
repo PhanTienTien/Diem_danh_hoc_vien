@@ -62,37 +62,4 @@ public interface AttendanceRepository extends BaseRepository<Attendance> {
                                @Param("startDate") LocalDate startDate, 
                                @Param("endDate") LocalDate endDate);
     
-    @Query("SELECT new com.tientien.tntt.dto.StudentRankingDTO(s.id, s.studentCode, s.fullName, c.className, c.academicYear, " +
-           "(COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END) * 100.0 / NULLIF(COUNT(a), 0)), " +
-           "COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END), COUNT(a)) " +
-           "FROM Student s " +
-           "LEFT JOIN Attendance a ON s.id = a.student.id AND a.attendanceDate BETWEEN :startDate AND :endDate " +
-           "LEFT JOIN Enrollment e ON s.id = e.student.id AND e.academicYear = :academicYear " +
-           "LEFT JOIN Class c ON e.classEntity.id = c.id " +
-           "WHERE (:classId IS NULL OR c.id = :classId) " +
-           "GROUP BY s.id, s.studentCode, s.fullName, c.className, c.academicYear " +
-           "ORDER BY (COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END) * 100.0 / NULLIF(COUNT(a), 0)) DESC")
-    List<com.tientien.tntt.dto.StudentRankingDTO> findTopAttendanceStudents(
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("academicYear") String academicYear,
-            @Param("classId") Long classId,
-            org.springframework.data.domain.Pageable pageable);
-
-    @Query("SELECT new com.tientien.tntt.dto.StudentRankingDTO(s.id, s.studentCode, s.fullName, c.className, c.academicYear, " +
-           "(COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END) * 100.0 / NULLIF(COUNT(a), 0)), " +
-           "COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END), COUNT(a)) " +
-           "FROM Student s " +
-           "LEFT JOIN Attendance a ON s.id = a.student.id AND a.attendanceDate BETWEEN :startDate AND :endDate " +
-           "LEFT JOIN Enrollment e ON s.id = e.student.id AND e.academicYear = :academicYear " +
-           "LEFT JOIN Class c ON e.classEntity.id = c.id " +
-           "WHERE (:classId IS NULL OR c.id = :classId) " +
-           "GROUP BY s.id, s.studentCode, s.fullName, c.className, c.academicYear " +
-           "ORDER BY (COUNT(CASE WHEN a.status IN ('PRESENT', 'LATE', 'EXCUSED') THEN 1 END) * 100.0 / NULLIF(COUNT(a), 0)) ASC")
-    List<com.tientien.tntt.dto.StudentRankingDTO> findLowAttendanceStudents(
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("academicYear") String academicYear,
-            @Param("classId") Long classId,
-            org.springframework.data.domain.Pageable pageable);
 }
