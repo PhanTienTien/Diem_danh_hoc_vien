@@ -51,7 +51,7 @@ const AnalyticsPage = () => {
     try {
       const [topRes, lowRes] = await Promise.all([
         reportService.getTopAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
-        reportService.getLowAttendanceStudents(startDate, endDate, academicYear, selectedClassId, 10),
+        reportService.getLowAttendanceStudents(startDate, endDate, academicYear, selectedClassId),
       ]);
       
       // Top and "needs improvement" now measure different things (fewest effective

@@ -68,9 +68,8 @@ public class ReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String academicYear,
-            @RequestParam(required = false) Long classId,
-            @RequestParam(defaultValue = "10") int limit) {
-        
-        return reportService.getLowAttendanceStudents(startDate, endDate, academicYear, classId, limit);
+            @RequestParam(required = false) Long classId) {
+
+        return reportService.getLowAttendanceStudents(startDate, endDate, academicYear, classId);
     }
 }

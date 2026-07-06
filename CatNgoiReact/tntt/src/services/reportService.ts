@@ -42,14 +42,15 @@ export const reportService = {
     return response.data;
   },
 
+  // No limit param: this is a compliance/warning list, not a top-N ranking — every
+  // student with at least 1 effective absence must come back, never capped.
   getLowAttendanceStudents: async (
     startDate: string,
     endDate: string,
     academicYear: string,
-    classId?: number,
-    limit: number = 10
+    classId?: number
   ): Promise<ApiResponse<StudentRanking[]>> => {
-    const params: any = { startDate, endDate, academicYear, limit };
+    const params: any = { startDate, endDate, academicYear };
     if (classId) params.classId = classId;
     const response = await api.get<ApiResponse<StudentRanking[]>>('/api/reports/low-attendance', { params });
     return response.data;
