@@ -13,6 +13,7 @@ import { useToast } from '../components/ui/Toast';
 import { usePermissions } from '../hooks/usePermissions';
 import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { Student, Class, GLV, AttendanceWarningDTO, WarningStatsDTO, WarningLevel } from '../types';
+import { toLocalDateString } from '../utils/date';
 
 const DAYS_OF_WEEK = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
@@ -67,7 +68,7 @@ export const Dashboard: React.FC = () => {
       }
 
       // Get today's attendance count
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString(new Date());
       const attendanceRes = await attendanceService.getAttendanceByDate(today);
       if (attendanceRes.success) {
         setTodayAttendance(attendanceRes.data.length);

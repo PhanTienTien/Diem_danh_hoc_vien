@@ -4,15 +4,16 @@ import { studentService } from '../../services/studentService';
 import { classService } from '../../services/classService';
 import type { StudentRanking, AttendanceRate, ClassAttendanceSummary, Class } from '../../types';
 import { Calendar, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
+import { toLocalDateString } from '../../utils/date';
 
 const AnalyticsPage = () => {
   const [startDate, setStartDate] = useState(() => {
     const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    return toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
   });
   const [endDate, setEndDate] = useState(() => {
     const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+    return toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   });
   const [academicYear, setAcademicYear] = useState(() => {
     const now = new Date();
