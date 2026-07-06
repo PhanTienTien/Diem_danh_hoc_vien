@@ -557,16 +557,17 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getLowAttendanceStudents(
-            LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit) {
+            LocalDate startDate, LocalDate endDate, String academicYear, Long classId) {
         try {
             // Org policy: max 3 absences allowed per school year (2 excused absences count
             // as 1), so a single effective absence already warrants a warning — independent
-            // of whatever also appears in the top-attendance list.
+            // of whatever also appears in the top-attendance list. Every qualifying student
+            // is returned (no limit) since this is a compliance list, not a top-N ranking —
+            // capping it could hide an at-risk student behind others with more absences.
             List<StudentRankingDTO> lowStudents = buildRankingData(academicYear, classId).stream()
                     .filter(s -> s.getAbsentCount() >= 1)
                     .sorted(Comparator.comparing(StudentRankingDTO::getAbsentCount).reversed()
                             .thenComparing(StudentRankingDTO::getAttendedSessions))
-                    .limit(limit)
                     .collect(Collectors.toList());
 
             for (int i = 0; i < lowStudents.size(); i++) {

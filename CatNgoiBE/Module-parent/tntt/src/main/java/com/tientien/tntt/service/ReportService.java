@@ -19,7 +19,10 @@ public interface ReportService {
     
     ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getTopAttendanceStudents(
             LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit);
-    
+
+    // No limit: this is a compliance/warning list, not a top-N ranking — every student
+    // with at least 1 effective absence must be visible, or an at-risk student could
+    // silently be hidden behind others with more absences.
     ResponseEntity<ApiResponse<List<StudentRankingDTO>>> getLowAttendanceStudents(
-            LocalDate startDate, LocalDate endDate, String academicYear, Long classId, int limit);
+            LocalDate startDate, LocalDate endDate, String academicYear, Long classId);
 }
