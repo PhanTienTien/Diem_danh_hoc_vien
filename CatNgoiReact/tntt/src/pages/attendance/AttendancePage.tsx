@@ -96,6 +96,12 @@ export const AttendancePage: React.FC = () => {
     useEffect(() => {
         currentSelectedDateRef.current = selectedDate;
     }, [selectedDate]);
+    // Monotonically increasing counter for getAttendanceByDate calls. Several places
+    // fire this request independently (mount, date change, class change, the 10s
+    // silentRefresh tick), so responses can arrive out of order. Each fetch captures
+    // the counter value at send time and only applies its response if no newer fetch
+    // has been issued since — an older, slower response can never overwrite a fresher one.
+    const attendanceFetchSeqRef = useRef(0);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const {showToast} = useToast();
@@ -133,20 +139,37 @@ export const AttendancePage: React.FC = () => {
         }
     }, [selectedDate]);
 
-    // Auto-refresh attendance every 10s so other accounts' scans become visible
-    // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
-    const silentRefresh = useCallback(async () => {
-        if (!selectedClass) return;
-        const requestDate = selectedDate;
+    // Single guarded entry point for fetching attendance-by-date. Discards the response
+    // if either the user has since switched to a different date, or a newer fetch for
+    // the same date has been issued since (out-of-order response) — see attendanceFetchSeqRef.
+    const fetchAttendances = useCallback(async (date: string, opts?: { silent?: boolean }) => {
+        const silent = opts?.silent ?? false;
+        const seq = ++attendanceFetchSeqRef.current;
+        if (!silent) setIsLoading(true);
+        const isStale = () => seq !== attendanceFetchSeqRef.current || currentSelectedDateRef.current !== date;
         try {
-            const response = await attendanceService.getAttendanceByDate(requestDate);
-            if (response.success && currentSelectedDateRef.current === requestDate) {
+            const response = await attendanceService.getAttendanceByDate(date);
+            if (isStale()) return;
+            if (response.success) {
                 setAttendances(response.data);
             }
-        } catch {
-            // silent — don't surface background refresh errors
+        } catch (error: any) {
+            if (!isStale() && !silent) {
+                showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
+            }
+        } finally {
+            if (!isStale() && !silent) {
+                setIsLoading(false);
+            }
         }
-    }, [selectedDate, selectedClass]);
+    }, [showToast]);
+
+    // Auto-refresh attendance every 10s so other accounts' scans become visible
+    // without reloading the page. Silent (no isLoading toggle) to avoid table flicker.
+    const silentRefresh = useCallback(() => {
+        if (!selectedClass) return;
+        fetchAttendances(selectedDate, {silent: true});
+    }, [selectedDate, selectedClass, fetchAttendances]);
 
     useEffect(() => {
         const id = setInterval(silentRefresh, 10000);
@@ -176,10 +199,7 @@ export const AttendancePage: React.FC = () => {
         if (selectedClass && classes.length > 0) {
             loadClassStudents(selectedClass);
             // Silent refresh so Account B sees records saved by Account A
-            const requestDate = selectedDate;
-            attendanceService.getAttendanceByDate(requestDate)
-                .then(r => { if (r.success && currentSelectedDateRef.current === requestDate) setAttendances(r.data); })
-                .catch(() => {});
+            fetchAttendances(selectedDate, {silent: true});
         } else {
             setClassStudents([]);
             setAttendanceData({});
@@ -262,30 +282,7 @@ export const AttendancePage: React.FC = () => {
         }
     };
 
-    const loadAttendanceByDate = async () => {
-        const requestDate = selectedDate;
-        setIsLoading(true);
-        try {
-            const response = await attendanceService.getAttendanceByDate(requestDate);
-            // Discard the response if the user has since switched to a different date —
-            // otherwise a slow request for the old date can overwrite the new date's data.
-            if (currentSelectedDateRef.current !== requestDate) return;
-            if (response.success) {
-                let filteredData = response.data;
-                // Always load all attendance data, filter only for display
-
-                setAttendances(filteredData);
-            }
-        } catch (error: any) {
-            if (currentSelectedDateRef.current === requestDate) {
-                showToast('error', error.response?.data?.message || 'Lỗi khi tải danh sách điểm danh');
-            }
-        } finally {
-            if (currentSelectedDateRef.current === requestDate) {
-                setIsLoading(false);
-            }
-        }
-    };
+    const loadAttendanceByDate = () => fetchAttendances(selectedDate);
 
     const loadMonthlyAttendance = async () => {
         if (!selectedClass || classStudents.length === 0) return;
