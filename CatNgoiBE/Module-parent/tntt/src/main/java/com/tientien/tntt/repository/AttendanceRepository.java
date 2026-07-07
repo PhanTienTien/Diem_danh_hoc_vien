@@ -57,9 +57,13 @@ public interface AttendanceRepository extends BaseRepository<Attendance> {
                            @Param("startDate") LocalDate startDate, 
                            @Param("endDate") LocalDate endDate);
     
-    @Query("SELECT COUNT(a) FROM Attendance a WHERE a.student.id = :studentId AND a.status IN ('PRESENT', 'LATE', 'EXCUSED') AND a.attendanceDate BETWEEN :startDate AND :endDate")
-    long countAttendedSessions(@Param("studentId") Long studentId, 
-                               @Param("startDate") LocalDate startDate, 
+    // PRESENT + LATE only — matches the canonical rate formula (see CLAUDE.md /
+    // attendance_logic.md and ReportServiceImpl.calculateWeeklyAttendance /
+    // buildRankingData). EXCUSED must not count as attended here, otherwise this
+    // endpoint's "Đi học/Tổng" disagrees with the ranking tables for the same student.
+    @Query("SELECT COUNT(a) FROM Attendance a WHERE a.student.id = :studentId AND a.status IN ('PRESENT', 'LATE') AND a.attendanceDate BETWEEN :startDate AND :endDate")
+    long countAttendedSessions(@Param("studentId") Long studentId,
+                               @Param("startDate") LocalDate startDate,
                                @Param("endDate") LocalDate endDate);
     
 }
