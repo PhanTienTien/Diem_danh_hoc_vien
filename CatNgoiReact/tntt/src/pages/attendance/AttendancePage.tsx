@@ -185,12 +185,21 @@ export const AttendancePage: React.FC = () => {
     // If the tab is left open across midnight, roll selectedDate forward to the new
     // day — but only when the user was still viewing "today"; a manually picked past
     // date should not be overridden just because the calendar day advanced.
+    // lastKnownTodayRef tracks the day as-of the last check (not the mount day) so this
+    // keeps working across *every* midnight the tab survives, not just the first one —
+    // comparing against a fixed mount-time day would only ever fire once, then get stuck
+    // forever on the day after that (prev would no longer equal the stale mount-day value).
+    const lastKnownTodayRef = useRef(toLocalDateString(new Date()));
     useEffect(() => {
-        const todayAtEffectStart = toLocalDateString(new Date());
         const id = setInterval(() => {
             const currentToday = toLocalDateString(new Date());
-            if (currentToday !== todayAtEffectStart) {
-                setSelectedDate(prev => (prev === todayAtEffectStart ? currentToday : prev));
+            const previousToday = lastKnownTodayRef.current;
+            if (currentToday !== previousToday) {
+                lastKnownTodayRef.current = currentToday;
+                setSelectedDate(prev => (prev === previousToday ? currentToday : prev));
+                // Any QR scan confirmed-but-not-saved for the old day must not leak into
+                // the new day's table via the pendingRecords fast-path below.
+                pendingRecords.current = {};
             }
         }, 60000);
         return () => clearInterval(id);
