@@ -79,12 +79,6 @@ export const AttendancePage: React.FC = () => {
     const [qrDetectedAt, setQrDetectedAt] = useState<Date | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [summaryNotes, setSummaryNotes] = useState('');
-    const [monthlyAttendance, setMonthlyAttendance] = useState<Record<number, {
-        total: number;
-        present: number;
-        absent: number;
-        late: number
-    }>>({});
     const [lateThresholdMinutes, setLateThresholdMinutes] = useState<number>(7 * 60 + 40); // Default 7:40
     // Holds QR-scanned records not yet saved to the server.
     // Prevents silentRefresh (every 10 s) from overwriting optimistic local state.
@@ -217,10 +211,6 @@ export const AttendancePage: React.FC = () => {
     }, [selectedClass, classes]);
 
     useEffect(() => {
-        loadMonthlyAttendance();
-    }, [classStudents, selectedDate]);
-
-    useEffect(() => {
         // Rebuild attendanceData from DB — but protect any pending QR scans that haven't
         // been saved yet, otherwise silentRefresh (every 10 s) would overwrite them.
         const newAttendanceData: Record<number, AttendanceRecord> = {};
@@ -293,66 +283,6 @@ export const AttendancePage: React.FC = () => {
     };
 
     const loadAttendanceByDate = () => fetchAttendances(selectedDate);
-
-    const loadMonthlyAttendance = async () => {
-        if (!selectedClass || classStudents.length === 0) return;
-
-        try {
-            const date = new Date(selectedDate);
-            const year = date.getFullYear();
-            const month = date.getMonth();
-
-            // Get all Sundays in the current month
-            const sundays: string[] = [];
-            const firstDay = new Date(year, month, 1);
-            const lastDay = new Date(year, month + 1, 0);
-
-            for (let d = firstDay; d <= lastDay; d.setDate(d.getDate() + 1)) {
-                if (d.getDay() === 0) { // Sunday
-                    // toLocalDateString, not toISOString — firstDay/d are local-midnight Date
-                    // objects, and toISOString (UTC) would shift them back a day for UTC+7,
-                    // turning every Sunday in this list into the preceding Saturday.
-                    sundays.push(toLocalDateString(d));
-                }
-            }
-
-            // Load attendance for all Sundays in the month for all students in the class
-            const monthlyData: Record<number, { total: number; present: number; absent: number; late: number }> = {};
-
-            for (const student of classStudents) {
-                let total = 0;
-                let present = 0;
-                let absent = 0;
-                let late = 0;
-
-                for (const sunday of sundays) {
-                    const response = await attendanceService.getStudentAttendance(student.id, {
-                        startDate: sunday,
-                        endDate: sunday
-                    });
-
-                    if (response.success && response.data.length > 0) {
-                        total++;
-                        const attendance = response.data[0];
-                        if (attendance.status === 'PRESENT') {
-                            present++;
-                        } else if (attendance.status === 'LATE') {
-                            late++;
-                            present++;
-                        } else if (attendance.status === 'ABSENT') {
-                            absent++;
-                        }
-                    }
-                }
-
-                monthlyData[student.id] = {total, present, absent, late};
-            }
-
-            setMonthlyAttendance(monthlyData);
-        } catch (error: any) {
-            console.error('Error loading monthly attendance:', error);
-        }
-    };
 
     const handleRecordAttendance = async (studentId: number, status: AttendanceStatus, notes?: string) => {
         try {
@@ -728,36 +658,50 @@ export const AttendancePage: React.FC = () => {
                             <div className="text-center py-8">Đang tải...</div>
                         ) : classStudents.length > 0 ? (
                             <div className="overflow-x-auto">
-                                {/* Warning for students with high absence */}
+                                {/* Warning for students still absent today, past the late-threshold buffer */}
                                 {(() => {
-                                    const warningStudents = filteredStudents.filter(student => {
-                                        const stats = monthlyAttendance[student.id];
-                                        if (!stats || stats.total === 0) return false;
-                                        const absenceRatio = stats.absent / stats.total;
-                                        return absenceRatio >= 2 / 3;
-                                    });
+                                    // Only relevant for the actual current day — reviewing a past
+                                    // date shouldn't show a "still absent" live warning.
+                                    const today = toLocalDateString(new Date());
+                                    if (selectedDate !== today) return null;
 
-                                    if (warningStudents.length === 0) return null;
+                                    // Don't warn before attendance has even started for the class.
+                                    if (!hasExistingAttendance) return null;
+
+                                    // Give a 10-minute buffer past the configured late threshold
+                                    // (default 07:40 → warn from 07:50) before flagging anyone,
+                                    // so students who are merely running LATE aren't shown yet.
+                                    const now = new Date();
+                                    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+                                    const warnAfterMinutes = lateThresholdMinutes + 10;
+                                    if (nowMinutes <= warnAfterMinutes) return null;
+
+                                    const absentToday = filteredStudents
+                                        .map(student => ({
+                                            student,
+                                            existingAttendance: attendances.find(a => a.student.id === student.id),
+                                        }))
+                                        // "Absent" = no check-in recorded at all, or explicitly marked ABSENT.
+                                        // PRESENT / LATE / EXCUSED are not warnings.
+                                        .filter(({existingAttendance}) => !existingAttendance || existingAttendance.status === 'ABSENT');
+
+                                    if (absentToday.length === 0) return null;
 
                                     return (
                                         <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
                                             <div className="flex items-center gap-2 mb-2">
                                                 <AlertCircle className="w-5 h-5 text-red-600"/>
-                                                <span className="font-semibold text-red-700">Cảnh cáo học sinh nghỉ nhiều buổi:</span>
+                                                <span className="font-semibold text-red-700">Cảnh cáo học sinh đang vắng hôm nay ({absentToday.length}):</span>
                                             </div>
                                             <div className="space-y-1">
-                                                {warningStudents.map(student => {
-                                                    const stats = monthlyAttendance[student.id];
-                                                    const absenceRatio = stats ? stats.absent / stats.total : 0;
-                                                    return (
-                                                        <div key={student.id} className="text-sm text-red-600">
-                                                            <span className="font-medium">{student.fullName}</span>
-                                                            <span
-                                                                className="text-gray-500"> ({student.studentCode})</span>
-                                                            <span> - Đã nghỉ {stats?.absent}/{stats?.total} buổi ({Math.round(absenceRatio * 100)}%)</span>
-                                                        </div>
-                                                    );
-                                                })}
+                                                {absentToday.map(({student, existingAttendance}) => (
+                                                    <div key={student.id} className="text-sm text-red-600">
+                                                        <span className="font-medium">{student.fullName}</span>
+                                                        <span
+                                                            className="text-gray-500"> ({student.studentCode})</span>
+                                                        <span> - {existingAttendance ? 'Đã đánh dấu vắng' : 'Chưa điểm danh'}</span>
+                                                    </div>
+                                                ))}
                                             </div>
                                         </div>
                                     );
