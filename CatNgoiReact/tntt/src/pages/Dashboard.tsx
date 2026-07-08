@@ -11,7 +11,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { usePermissions } from '../hooks/usePermissions';
-import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock, AlertTriangle } from 'lucide-react';
 import type { Student, Class, GLV, AttendanceWarningDTO, WarningStatsDTO, WarningLevel } from '../types';
 import { toLocalDateString } from '../utils/date';
 
@@ -136,19 +136,6 @@ export const Dashboard: React.FC = () => {
       }
     } catch (error) {
       console.error('Error loading warning data:', error);
-    }
-  };
-
-  const handleAcknowledgeWarning = async (warningId: number) => {
-    try {
-      const response = await attendanceWarningService.acknowledgeWarning(warningId);
-      if (response.success) {
-        showToast('success', 'Đã xác nhận cảnh báo');
-        loadWarningData();
-      }
-    } catch (error) {
-      console.error('Error acknowledging warning:', error);
-      showToast('error', 'Lỗi khi xác nhận cảnh báo');
     }
   };
 
@@ -307,7 +294,7 @@ export const Dashboard: React.FC = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-orange-700">
               <AlertTriangle className="w-5 h-5" />
-              Cảnh báo điểm danh học sinh ({unacknowledgedWarnings.length} chưa xác nhận)
+              Cảnh báo điểm danh học sinh ({unacknowledgedWarnings.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -315,32 +302,21 @@ export const Dashboard: React.FC = () => {
               {unacknowledgedWarnings.slice(0, 5).map((warning) => (
                 <div
                   key={warning.id}
-                  className="flex items-start justify-between p-3 bg-white rounded-lg border border-orange-200"
+                  className="p-3 bg-white rounded-lg border border-orange-200"
                 >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium text-gray-900">{warning.studentName}</span>
-                      <span className="text-sm text-gray-500">({warning.studentCode})</span>
-                      <span
-                        className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
-                      >
-                        {getWarningLevelLabel(warning.level)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
-                    <p className="text-xs text-gray-400">
-                      Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
-                    </p>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium text-gray-900">{warning.studentName}</span>
+                    <span className="text-sm text-gray-500">({warning.studentCode})</span>
+                    <span
+                      className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
+                    >
+                      {getWarningLevelLabel(warning.level)}
+                    </span>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleAcknowledgeWarning(warning.id)}
-                    className="ml-3"
-                  >
-                    <CheckCircle2 className="w-4 h-4 mr-1" />
-                    Xác nhận
-                  </Button>
+                  <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
+                  <p className="text-xs text-gray-400">
+                    Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
+                  </p>
                 </div>
               ))}
               {unacknowledgedWarnings.length > 5 && (
