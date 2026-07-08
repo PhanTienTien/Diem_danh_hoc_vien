@@ -201,9 +201,17 @@ export const AttendancePage: React.FC = () => {
 
     useEffect(() => {
         if (selectedClass && classes.length > 0) {
-            loadClassStudents(selectedClass);
-            // Silent refresh so Account B sees records saved by Account A
-            fetchAttendances(selectedDate, {silent: true});
+            // classStudents and attendances load independently and race — rendering the
+            // table as soon as EITHER resolves (the old behavior) showed every student as
+            // unticked until the slower of the two caught up, then flipped to correct once
+            // it did. Gate on isLoading until BOTH have settled so the table only ever
+            // paints with a complete, consistent snapshot.
+            setIsLoading(true);
+            Promise.all([
+                loadClassStudents(selectedClass),
+                // Silent refresh so Account B sees records saved by Account A
+                fetchAttendances(selectedDate, {silent: true}),
+            ]).finally(() => setIsLoading(false));
         } else {
             setClassStudents([]);
             setAttendanceData({});
@@ -211,8 +219,8 @@ export const AttendancePage: React.FC = () => {
     }, [selectedClass, classes]);
 
     useEffect(() => {
-        // Rebuild attendanceData from DB — but protect any pending QR scans that haven't
-        // been saved yet, otherwise silentRefresh (every 10 s) would overwrite them.
+        // Rebuild attendanceData from DB — but protect any pending QR scans or manual edits
+        // that haven't been saved yet, otherwise silentRefresh (every 10 s) would overwrite them.
         const newAttendanceData: Record<number, AttendanceRecord> = {};
         classStudents.forEach((student) => {
             if (pendingRecords.current[student.id]) {
@@ -301,24 +309,25 @@ export const AttendancePage: React.FC = () => {
             // Use lateThreshold from config (loaded from backend), default to 7:40 if not loaded yet
             const isLate = currentTime > lateThresholdMinutes;
 
-            return {
-                ...prev,
-                [studentId]: {
-                    ...prev[studentId],
-                    [field]: value,
-                    // When ticking present, record tick time for display (24h HH:mm, avoids vi-VN AM/PM format)
-                    checkInTime: field === 'present' && value
-                        ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-                        : prev[studentId]?.checkInTime,
-                    // Auto-set status based on config lateThreshold
-                    status: field === 'present' && value
-                        ? (isLate ? 'LATE' : 'ON_TIME')
-                        : (field === 'status' ? value : prev[studentId]?.status),
-                    // Manual checkbox toggle is not a QR scan — the new checkInTime it
-                    // sets above must stay display-only and not reach the backend.
-                    isQrScanned: field === 'present' ? false : prev[studentId]?.isQrScanned,
-                }
+            const updated: AttendanceRecord = {
+                ...prev[studentId],
+                [field]: value,
+                // When ticking present, record tick time for display (24h HH:mm, avoids vi-VN AM/PM format)
+                checkInTime: field === 'present' && value
+                    ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+                    : prev[studentId]?.checkInTime,
+                // Auto-set status based on config lateThreshold
+                status: field === 'present' && value
+                    ? (isLate ? 'LATE' : 'ON_TIME')
+                    : (field === 'status' ? value : prev[studentId]?.status),
+                // Manual checkbox toggle is not a QR scan — the new checkInTime it
+                // sets above must stay display-only and not reach the backend.
+                isQrScanned: field === 'present' ? false : prev[studentId]?.isQrScanned,
             };
+            // Pin this edit against the 10s silentRefresh overwriting it before it's saved —
+            // same protection QR scans already get (see pendingRecords fast-path below).
+            pendingRecords.current[studentId] = updated;
+            return {...prev, [studentId]: updated};
         });
     };
 
