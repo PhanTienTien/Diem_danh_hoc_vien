@@ -82,7 +82,7 @@ public class ReportServiceImpl implements ReportService {
                 weeklySummaries.add(summary);
             }
             
-            MonthlySummaryDTO monthlySummary = calculateMonthlySummary(students, weeklySummaries);
+            MonthlySummaryDTO monthlySummary = calculateMonthlySummary(students, startDate, endDate);
             
             reportBuilder.weeklySummaries(weeklySummaries);
             reportBuilder.monthlySummary(monthlySummary);
@@ -160,29 +160,49 @@ public class ReportServiceImpl implements ReportService {
                 .build();
     }
 
-    private MonthlySummaryDTO calculateMonthlySummary(List<Student> students, List<WeeklySummaryDTO> weeklySummaries) {
+    // Recomputed directly from the same countTotalSessions/countAttendedSessions repository
+    // methods used by StudentServiceImpl/ClassServiceImpl (PRESENT+LATE attended, ALL statuses
+    // incl. EXCUSED in total) — the previous version rebuilt "total" from WeeklySummaryDTO's
+    // rounded averages, which has no avgExcused field, so EXCUSED sessions silently vanished
+    // from the monthly total/rate even though calculateWeeklyAttendance counted them per week.
+    private MonthlySummaryDTO calculateMonthlySummary(List<Student> students, LocalDate startDate, LocalDate endDate) {
         int totalStudents = students.size();
-        int totalSessions = weeklySummaries.stream()
-                .mapToInt(s -> s.getTotalStudents() * 
-                        (int) (s.getAvgPresent() + s.getAvgAbsent() + s.getAvgLate()))
-                .sum();
-        
-        double avgAttendanceRate = weeklySummaries.stream()
-                .mapToDouble(s -> {
-                    double total = s.getAvgPresent() + s.getAvgAbsent() + s.getAvgLate();
-                    return total > 0 ? ((s.getAvgPresent() + s.getAvgLate()) / total) * 100 : 0.0;
-                })
-                .average()
-                .orElse(0.0);
-        
+        long totalSessions = 0;
+        double sumRate = 0.0;
+
+        String bestStudent = "N/A";
+        double bestStudentRate = -1.0;
+        String worstStudent = "N/A";
+        double worstStudentRate = 101.0;
+
+        for (Student student : students) {
+            long total = attendanceRepository.countTotalSessions(student.getId(), startDate, endDate);
+            long attended = attendanceRepository.countAttendedSessions(student.getId(), startDate, endDate);
+            double rate = total > 0 ? (attended * 100.0 / total) : 0.0;
+
+            totalSessions += total;
+            sumRate += rate;
+
+            if (rate > bestStudentRate) {
+                bestStudentRate = rate;
+                bestStudent = student.getFullName();
+            }
+            if (rate < worstStudentRate) {
+                worstStudentRate = rate;
+                worstStudent = student.getFullName();
+            }
+        }
+
+        double avgAttendanceRate = totalStudents > 0 ? sumRate / totalStudents : 0.0;
+
         return MonthlySummaryDTO.builder()
                 .totalStudents(totalStudents)
-                .totalSessions(totalSessions)
+                .totalSessions((int) totalSessions)
                 .avgAttendanceRate(Math.round(avgAttendanceRate * 10.0) / 10.0)
-                .bestStudent("N/A")
-                .bestStudentRate(0.0)
-                .worstStudent("N/A")
-                .worstStudentRate(0.0)
+                .bestStudent(bestStudent)
+                .bestStudentRate(bestStudentRate >= 0 ? Math.round(bestStudentRate * 10.0) / 10.0 : 0.0)
+                .worstStudent(worstStudent)
+                .worstStudentRate(worstStudentRate <= 100 ? Math.round(worstStudentRate * 10.0) / 10.0 : 0.0)
                 .build();
     }
 
