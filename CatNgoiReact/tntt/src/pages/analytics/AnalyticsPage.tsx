@@ -17,7 +17,12 @@ const AnalyticsPage = () => {
   });
   const [academicYear, setAcademicYear] = useState(() => {
     const now = new Date();
-    return `${now.getFullYear()}-${now.getFullYear() + 1}`;
+    // School year runs Aug -> Jul (matches ReportServiceImpl.academicYearRange's fallback
+    // on the backend), so before August the active year still started the previous
+    // calendar year — otherwise this defaults to a not-yet-started, dataless year and the
+    // Top/Low rankings (which key off academicYear, not the date pickers) come back empty.
+    const startYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+    return `${startYear}-${startYear + 1}`;
   });
   const [selectedClassId, setSelectedClassId] = useState<number | undefined>();
   const [classes, setClasses] = useState<Class[]>([]);
