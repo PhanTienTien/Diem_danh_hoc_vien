@@ -523,7 +523,11 @@ const StudentForm: React.FC<{
   readOnly?: boolean;
 }> = ({ student, allStudents = [], classes = [], preselectedClass, onSave, onCancel, readOnly }) => {
   const { showToast } = useToast();
-  const currentYear = new Date().getFullYear().toString();
+  // School year runs Aug -> Jul (matches ReportServiceImpl.academicYearRange's fallback
+  // on the backend), so before August the active year still started the previous
+  // calendar year — otherwise this defaults new students into a not-yet-started year.
+  const now = new Date();
+  const currentYear = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1).toString();
   const [allStudentsForCode, setAllStudentsForCode] = useState<Student[]>(allStudents);
   const [isLoadingAllStudents, setIsLoadingAllStudents] = useState(false);
   const [formData, setFormData] = useState<CreateStudentRequest & { status?: StudentStatus }>({
