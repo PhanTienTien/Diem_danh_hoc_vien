@@ -310,31 +310,49 @@ export const Dashboard: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {unacknowledgedWarnings.slice(0, 5).map((warning) => (
-                <div
-                  key={warning.id}
-                  className="p-3 bg-white rounded-lg border border-orange-200"
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-gray-900">{warning.studentName}</span>
-                    <span className="text-sm text-gray-500">({warning.studentCode})</span>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
-                    >
-                      {getWarningLevelLabel(warning.level)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
-                  <p className="text-xs text-gray-400">
-                    Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
-                  </p>
-                </div>
-              ))}
-              {unacknowledgedWarnings.length > 5 && (
-                <p className="text-center text-sm text-gray-500">
-                  Và {unacknowledgedWarnings.length - 5} cảnh báo khác...
-                </p>
-              )}
+              {(() => {
+                const criticalWarnings = unacknowledgedWarnings.filter((w) => w.level === 'CRITICAL');
+                const previewWarnings = criticalWarnings.slice(0, 5);
+                const hiddenCount = unacknowledgedWarnings.length - previewWarnings.length;
+
+                if (previewWarnings.length === 0) {
+                  return (
+                    <p className="text-sm text-gray-600">
+                      Không có cảnh báo nghiêm trọng nào. Còn {unacknowledgedWarnings.length} cảnh báo mức nhẹ hơn — bấm "Xem tất cả" để xem.
+                    </p>
+                  );
+                }
+
+                return (
+                  <>
+                    {previewWarnings.map((warning) => (
+                      <div
+                        key={warning.id}
+                        className="p-3 bg-white rounded-lg border border-orange-200"
+                      >
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium text-gray-900">{warning.studentName}</span>
+                          <span className="text-sm text-gray-500">({warning.studentCode})</span>
+                          <span
+                            className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
+                          >
+                            {getWarningLevelLabel(warning.level)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
+                        <p className="text-xs text-gray-400">
+                          Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
+                        </p>
+                      </div>
+                    ))}
+                    {hiddenCount > 0 && (
+                      <p className="text-center text-sm text-gray-500">
+                        Và {hiddenCount} cảnh báo khác...
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </CardContent>
         </Card>
