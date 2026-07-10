@@ -14,7 +14,7 @@ The system is **not** a generic goal planner; all domain terminology (GLV, Ngàn
 - Java 17 + Spring Boot 3.5.13 (Maven multi-module)
 - MySQL 8 — schema `cat_ngoi`, managed by Flyway
 - Redis 7 — OTP storage, token blacklist, rate limiting
-- JJWT 0.12.3 — access (1 h) + refresh (7 d) tokens
+- JJWT 0.12.3 — access (1 h) + refresh (1 d) tokens
 - Apache POI 5 — Excel export; OpenPDF — PDF export
 - Lombok, Jakarta Validation, dotenv-java 3.0.0
 

@@ -84,7 +84,7 @@ jwt:
 
   access-token-expiration: ${JWT_ACCESS_EXPIRATION:3600}
 
-  refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800}
+  refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:86400}
 
 otp:
   ttl: ${OTP_TTL:300}
