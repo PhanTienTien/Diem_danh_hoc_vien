@@ -9,6 +9,7 @@ import { attendanceWarningService } from '../services/attendanceWarningService';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { usePermissions } from '../hooks/usePermissions';
 import { Users, GraduationCap, UserCheck, Calendar, TrendingUp, FileSpreadsheet, FileText, AlertCircle, Clock, AlertTriangle } from 'lucide-react';
@@ -32,6 +33,7 @@ export const Dashboard: React.FC = () => {
   const [showAttendanceWarning, setShowAttendanceWarning] = useState(false);
   const [attendanceConfig, setAttendanceConfig] = useState<AttendanceConfig | null>(null);
   const [unacknowledgedWarnings, setUnacknowledgedWarnings] = useState<AttendanceWarningDTO[]>([]);
+  const [showAllWarningsModal, setShowAllWarningsModal] = useState(false);
   const [warningStats, setWarningStats] = useState<WarningStatsDTO | null>(null);
   const { showToast } = useToast();
   const { isAdmin, isAdminOrQuanLy } = usePermissions();
@@ -292,10 +294,19 @@ export const Dashboard: React.FC = () => {
       {isAdminOrQuanLy && unacknowledgedWarnings.length > 0 && (
         <Card className="mb-6 border-orange-300 bg-orange-50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-orange-700">
-              <AlertTriangle className="w-5 h-5" />
-              Cảnh báo điểm danh học sinh ({unacknowledgedWarnings.length})
-            </CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-orange-700">
+                <AlertTriangle className="w-5 h-5" />
+                Cảnh báo điểm danh học sinh ({unacknowledgedWarnings.length})
+              </CardTitle>
+              <button
+                type="button"
+                onClick={() => setShowAllWarningsModal(true)}
+                className="text-sm text-orange-700 font-medium hover:underline whitespace-nowrap"
+              >
+                Xem tất cả
+              </button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -320,14 +331,44 @@ export const Dashboard: React.FC = () => {
                 </div>
               ))}
               {unacknowledgedWarnings.length > 5 && (
-                <div className="text-center text-sm text-gray-500">
+                <p className="text-center text-sm text-gray-500">
                   Và {unacknowledgedWarnings.length - 5} cảnh báo khác...
-                </div>
+                </p>
               )}
             </div>
           </CardContent>
         </Card>
       )}
+
+      <Modal
+        isOpen={showAllWarningsModal}
+        onClose={() => setShowAllWarningsModal(false)}
+        title={`Tất cả cảnh báo điểm danh (${unacknowledgedWarnings.length})`}
+        size="lg"
+      >
+        <div className="space-y-3">
+          {unacknowledgedWarnings.map((warning) => (
+            <div
+              key={warning.id}
+              className="p-3 bg-orange-50 rounded-lg border border-orange-200"
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-medium text-gray-900">{warning.studentName}</span>
+                <span className="text-sm text-gray-500">({warning.studentCode})</span>
+                <span
+                  className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getWarningLevelColor(warning.level)}`}
+                >
+                  {getWarningLevelLabel(warning.level)}
+                </span>
+              </div>
+              <p className="text-sm text-gray-600 mb-1">{warning.reason}</p>
+              <p className="text-xs text-gray-400">
+                Ngày: {new Date(warning.warningDate).toLocaleDateString('vi-VN')}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Modal>
 
       {warningStats && isAdminOrQuanLy && (
         <Card className="mb-6">
@@ -418,7 +459,7 @@ export const Dashboard: React.FC = () => {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="mb-8">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -445,37 +486,6 @@ export const Dashboard: React.FC = () => {
                 <span className="font-semibold text-orange-600">
                   {students.length > 0 ? `${Math.round((todayAttendance / students.length) * 100)}%` : '0%'}
                 </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Hoạt động gần đây</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
-                <div className="w-2 h-2 bg-blue-600 rounded-full mt-2" />
-                <div>
-                  <p className="text-sm font-medium">Hệ thống đã sẵn sàng</p>
-                  <p className="text-xs text-gray-500">Mọi module đã được kích hoạt</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 p-3 bg-green-50 rounded-lg">
-                <div className="w-2 h-2 bg-green-600 rounded-full mt-2" />
-                <div>
-                  <p className="text-sm font-medium">Kết nối API thành công</p>
-                  <p className="text-xs text-gray-500">Đồng bộ dữ liệu hoàn tất</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
-                <div className="w-2 h-2 bg-purple-600 rounded-full mt-2" />
-                <div>
-                  <p className="text-sm font-medium">Chào mừng đến với TNTT Management</p>
-                  <p className="text-xs text-gray-500">Hệ thống quản lý Thiếu Nhi Thánh Thể</p>
-                </div>
               </div>
             </div>
           </CardContent>
