@@ -182,8 +182,43 @@ export const GlvListPage: React.FC = () => {
         return truongNghanh ? labels[truongNghanh] : '-';
     };
 
+    const renderActions = (glv: GLV) => (
+        hasLeadershipPosition ? (
+            <>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                        setEditingGlv(glv);
+                        setShowModal(true);
+                    }}
+                >
+                    <Edit className="h-4 w-4"/>
+                </Button>
+                <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => handleDelete(glv.id)}
+                >
+                    <Trash2 className="h-4 w-4"/>
+                </Button>
+            </>
+        ) : (
+            <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                    setViewingGlv(glv);
+                    setShowModal(true);
+                }}
+            >
+                <Eye className="h-4 w-4"/>
+            </Button>
+        )
+    );
+
     return (
-        <div className="p-6">
+        <div className="p-3 sm:p-6">
             <Card>
                 <CardHeader>
                     <CardTitle>Danh Sách Giáo Lý Viên</CardTitle>
@@ -202,7 +237,7 @@ export const GlvListPage: React.FC = () => {
                         <select
                             value={positionFilter}
                             onChange={(e) => setPositionFilter(e.target.value as 'ALL' | TeacherPosition)}
-                            className="rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="flex-1 min-w-[140px] sm:flex-none rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="ALL">Tất cả vị trí</option>
                             <option value="TRUONG_GLV">Trưởng GLV</option>
@@ -213,7 +248,7 @@ export const GlvListPage: React.FC = () => {
                         <select
                             value={classFilter}
                             onChange={(e) => setClassFilter(e.target.value)}
-                            className="rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="flex-1 min-w-[140px] sm:flex-none rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="ALL">Tất cả lớp</option>
                             {classes.map(cls => (
@@ -224,6 +259,7 @@ export const GlvListPage: React.FC = () => {
                         </select>
                         {hasLeadershipPosition && (
                             <Button
+                                className="w-full sm:w-auto"
                                 onClick={() => {
                                     setEditingGlv(null);
                                     setShowModal(true);
@@ -239,7 +275,51 @@ export const GlvListPage: React.FC = () => {
                         <div className="py-8 text-center">Đang tải...</div>
                     ) : (
                         <>
-                            <div className="overflow-x-auto">
+                            {/* Mobile: card list */}
+                            <div className="md:hidden space-y-3">
+                                {glvs.map((glv) => (
+                                    <div key={glv.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div>
+                                                <p className="font-semibold text-gray-900">{glv.fullName}</p>
+                                                <p className="text-sm text-blue-700 font-medium">{glv.christianName}</p>
+                                            </div>
+                                            <span className={`rounded-full px-2 py-1 text-xs whitespace-nowrap ${getPositionColor(glv.position)}`}>
+                                                {getPositionLabel(glv.position)}
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 text-sm space-y-1">
+                                            <p className="text-gray-600">{glv.email}</p>
+                                            <p className="text-gray-600">{glv.phoneNumber}</p>
+                                        </div>
+                                        <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                            <div>
+                                                <span className="text-gray-500 block text-xs">Lớp phụ trách</span>
+                                                {glv.responsibleClass ? (
+                                                    <span className="inline-block mt-0.5 rounded bg-purple-100 px-2 py-0.5 text-xs text-purple-800">
+                                                        {getClassName(glv.responsibleClass)}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-gray-400">-</span>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <span className="text-gray-500 block text-xs">Môn phụ trách</span>
+                                                <span>{glv.responsibleSubject || '-'}</span>
+                                            </div>
+                                        </div>
+                                        {glv.truongNghanh && (
+                                            <p className="mt-2 text-sm font-medium text-blue-700">{getTruongNghanhLabel(glv.truongNghanh)}</p>
+                                        )}
+                                        <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                                            {renderActions(glv)}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Desktop: table */}
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full">
                                     <thead>
                                     <tr className="border-b">
@@ -283,38 +363,7 @@ export const GlvListPage: React.FC = () => {
                                             </td>
                                             <td className="p-3">
                                                 <div className="flex gap-2">
-                                                    {hasLeadershipPosition ? (
-                                                        <>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() => {
-                                                                    setEditingGlv(glv);
-                                                                    setShowModal(true);
-                                                                }}
-                                                            >
-                                                                <Edit className="h-4 w-4"/>
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="danger"
-                                                                onClick={() => handleDelete(glv.id)}
-                                                            >
-                                                                <Trash2 className="h-4 w-4"/>
-                                                            </Button>
-                                                        </>
-                                                    ) : (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => {
-                                                                setViewingGlv(glv);
-                                                                setShowModal(true);
-                                                            }}
-                                                        >
-                                                            <Eye className="h-4 w-4"/>
-                                                        </Button>
-                                                    )}
+                                                    {renderActions(glv)}
                                                 </div>
                                             </td>
                                         </tr>
@@ -668,7 +717,7 @@ const GlvView: React.FC<{
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className="text-sm font-medium text-gray-700">Tên Thánh</label>
                     <p className="mt-1 rounded border bg-gray-50 p-2">{glv.christianName}</p>
@@ -678,7 +727,7 @@ const GlvView: React.FC<{
                     <p className="mt-1 rounded border bg-gray-50 p-2">{glv.fullName}</p>
                 </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className="text-sm font-medium text-gray-700">Email</label>
                     <p className="mt-1 rounded border bg-gray-50 p-2">{glv.email}</p>
@@ -692,7 +741,7 @@ const GlvView: React.FC<{
                 <label className="text-sm font-medium text-gray-700">Vị trí</label>
                 <p className="mt-1 rounded border bg-gray-50 p-2">{getPositionLabel(glv.position)}</p>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className="text-sm font-medium text-gray-700">Lớp phụ trách</label>
                     <p className="mt-1 rounded border bg-gray-50 p-2">{getClassName(glv.responsibleClass)}</p>

@@ -331,6 +331,26 @@ export const AttendancePage: React.FC = () => {
         });
     };
 
+    // One-tap status setter for the mobile card buttons — sets present + status
+    // together instead of the desktop table's two-step checkbox+select flow.
+    const setStudentStatus = (studentId: number, target: 'ON_TIME' | 'LATE' | 'ABSENT') => {
+        setAttendanceData(prev => {
+            const now = new Date();
+            const present = target !== 'ABSENT';
+            const updated: AttendanceRecord = {
+                ...prev[studentId],
+                present,
+                status: present ? target : (prev[studentId]?.status || 'ON_TIME'),
+                checkInTime: present
+                    ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+                    : prev[studentId]?.checkInTime,
+                isQrScanned: false,
+            };
+            pendingRecords.current[studentId] = updated;
+            return {...prev, [studentId]: updated};
+        });
+    };
+
     const filteredStudents = classStudents.filter(student => {
         if (!searchTerm.trim()) return true;
         const term = searchTerm.toLowerCase();
@@ -587,7 +607,7 @@ export const AttendancePage: React.FC = () => {
         classStudents.some(s => attendances.some(a => a.student.id === s.id));
 
     return (
-        <div className="p-6">
+        <div className="p-3 sm:p-6">
             {/* Class Attendance Section */}
             <Card className="mb-6">
                 <CardHeader>
@@ -598,13 +618,13 @@ export const AttendancePage: React.FC = () => {
                 </CardHeader>
                 <CardContent>
                     {/* Controls */}
-                    <div className="flex gap-4 mb-6 flex-wrap items-end">
-                        <div>
+                    <div className="flex flex-col sm:flex-row gap-4 mb-6 sm:flex-wrap sm:items-end">
+                        <div className="w-full sm:w-auto">
                             <label className="block text-sm font-medium text-gray-700 mb-1">Chọn lớp</label>
                             <select
                                 value={selectedClass}
                                 onChange={(e) => setSelectedClass(e.target.value ? parseInt(e.target.value) : '')}
-                                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px]"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 sm:min-w-[200px]"
                             >
                                 <option value="">-- Chọn lớp --</option>
                                 {classes.map((cls) => (
@@ -614,50 +634,50 @@ export const AttendancePage: React.FC = () => {
                                 ))}
                             </select>
                         </div>
-                        <div>
+                        <div className="w-full sm:w-auto">
                             <label className="block text-sm font-medium text-gray-700 mb-1">Ngày học</label>
                             <Input
                                 type="date"
                                 value={selectedDate}
                                 onChange={(e) => setSelectedDate(e.target.value)}
-                                className="w-48"
+                                className="w-full sm:w-48"
                             />
                         </div>
                         {selectedClass && (
-                            <div>
+                            <div className="w-full sm:w-auto">
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Tìm kiếm</label>
                                 <Input
                                     type="text"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     placeholder="Tên hoặc mã học sinh"
-                                    className="w-64"
+                                    className="w-full sm:w-64"
                                 />
                             </div>
                         )}
                         {!isUser && selectedClass && (
-                            <div>
+                            <div className="w-full sm:w-auto">
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú tổng hợp</label>
                                 <Input
                                     type="text"
                                     value={summaryNotes}
                                     onChange={(e) => setSummaryNotes(e.target.value)}
                                     placeholder="Ghi chú cho buổi điểm danh..."
-                                    className="w-64"
+                                    className="w-full sm:w-64"
                                 />
                             </div>
                         )}
                         {!isUser && selectedClass && (
-                            <>
-                                <Button onClick={() => setShowQrScanner(true)} variant="outline">
+                            <div className="flex gap-2 w-full sm:w-auto">
+                                <Button onClick={() => setShowQrScanner(true)} variant="outline" className="flex-1 sm:flex-none">
                                     <Camera className="w-4 h-4 mr-2"/>
                                     Quét mã QR
                                 </Button>
-                                <Button onClick={handleSaveBatchAttendance} variant="primary">
+                                <Button onClick={handleSaveBatchAttendance} variant="primary" className="flex-1 sm:flex-none">
                                     <Save className="w-4 h-4 mr-2"/>
-                                    {hasExistingAttendance ? 'Cập nhật điểm danh' : 'Lưu điểm danh'}
+                                    {hasExistingAttendance ? 'Cập nhật' : 'Lưu điểm danh'}
                                 </Button>
-                            </>
+                            </div>
                         )}
                     </div>
 
@@ -666,7 +686,7 @@ export const AttendancePage: React.FC = () => {
                         isLoading ? (
                             <div className="text-center py-8">Đang tải...</div>
                         ) : classStudents.length > 0 ? (
-                            <div className="overflow-x-auto">
+                            <div>
                                 {/* Warning for students still absent today, past the late-threshold buffer */}
                                 {(() => {
                                     // Only relevant for the actual current day — reviewing a past
@@ -725,7 +745,7 @@ export const AttendancePage: React.FC = () => {
                                 )}
 
                                 {/* Summary - Moved above table */}
-                                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex gap-6 text-sm">
+                                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex flex-wrap gap-x-6 gap-y-2 text-sm">
                   <span className="font-medium">
                     Tổng: {filteredStudents.length} học sinh {searchTerm && `(đã lọc từ ${classStudents.length})`}
                   </span>
@@ -740,20 +760,8 @@ export const AttendancePage: React.FC = () => {
                   </span>
                                 </div>
 
-                                <table className="w-full border-collapse">
-                                    <thead>
-                                    <tr className="bg-gray-100 border-b-2 border-gray-200">
-                                        <th className="text-left p-3 w-12">STT</th>
-                                        <th className="text-left p-3">Mã HV</th>
-                                        <th className="text-left p-3">Tên Thánh</th>
-                                        <th className="text-left p-3">Họ và tên</th>
-                                        <th className="text-center p-3 w-24">Có mặt</th>
-                                        <th className="text-left p-3 w-32">Thời gian</th>
-                                        <th className="text-left p-3 w-36">Trạng thái</th>
-                                        <th className="text-left p-3">Ghi chú</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
+                                {/* Mobile: card list with big tap-friendly status buttons */}
+                                <div className="md:hidden space-y-3">
                                     {filteredStudents.map((student, index) => {
                                         const record = attendanceData[student.id] || {
                                             present: true,
@@ -763,67 +771,163 @@ export const AttendancePage: React.FC = () => {
                                         const isAbsent = !record.present;
 
                                         return (
-                                            <tr
+                                            <div
                                                 key={student.id}
-                                                className={`border-b hover:bg-gray-50 transition-colors ${
-                                                    isAbsent ? 'bg-red-50 opacity-75' :
-                                                    record.isExisting ? 'bg-blue-50/30' : ''
+                                                className={`border rounded-lg p-4 shadow-sm ${
+                                                    isAbsent ? 'bg-red-50 border-red-200' :
+                                                    record.isExisting ? 'bg-blue-50/40 border-blue-200' : 'bg-white'
                                                 }`}
                                             >
-                                                <td className="p-3 text-center font-medium">{index + 1}</td>
-                                                <td className="p-3 font-mono text-sm">{student.studentCode}</td>
-                                                <td className="p-3 font-medium text-blue-700">
-                                                    {student.christianName || '-'}
-                                                </td>
-                                                <td className="p-3 font-medium">
-                                                    {student.fullName}
-                                                </td>
-                                                <td className="p-3 text-center">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={record.present}
-                                                        onChange={(e) => handleAttendanceChange(student.id, 'present', e.target.checked)}
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div>
+                                                        <p className="font-semibold text-gray-900">{index + 1}. {student.fullName}</p>
+                                                        {student.christianName && (
+                                                            <p className="text-sm text-blue-700 font-medium">{student.christianName}</p>
+                                                        )}
+                                                        <p className="text-xs text-gray-500 font-mono">{student.studentCode}</p>
+                                                    </div>
+                                                    <span className="text-xs font-mono text-gray-500 whitespace-nowrap">
+                                                        {record.checkInTime ? record.checkInTime : record.isExisting ? 'đã lưu' : ''}
+                                                    </span>
+                                                </div>
+                                                <div className="mt-3 grid grid-cols-3 gap-2">
+                                                    <button
+                                                        type="button"
                                                         disabled={isUser}
-                                                        className={`w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUser ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-                                                    />
-                                                </td>
-                                                <td className="p-3 text-sm font-mono">
-                                                    {record.checkInTime
-                                                        ? record.checkInTime
-                                                        : record.isExisting
-                                                            ? <span className="text-xs text-blue-500 font-sans">đã lưu</span>
-                                                            : '-'
-                                                    }
-                                                </td>
-                                                <td className="p-3">
-                                                    <select
-                                                        value={record.present ? record.status : 'ABSENT'}
-                                                        onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
-                                                        disabled={!record.present || isUser}
-                                                        className={`w-full px-2 py-1 text-sm rounded border ${
-                                                            getAttendanceStatusColor(record.present, record.status)
-                                                        } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                        onClick={() => setStudentStatus(student.id, 'ON_TIME')}
+                                                        className={`min-h-[44px] rounded-lg text-sm font-medium border transition-colors ${
+                                                            record.present && record.status === 'ON_TIME'
+                                                                ? 'bg-green-600 text-white border-green-600'
+                                                                : 'bg-white text-gray-700 border-gray-300'
+                                                        } ${isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
                                                     >
-                                                        <option value="ON_TIME">Đúng giờ</option>
-                                                        <option value="LATE">Đi muộn</option>
-                                                        <option value="ABSENT">Vắng</option>
-                                                    </select>
-                                                </td>
-                                                <td className="p-3">
-                                                    <input
-                                                        type="text"
-                                                        value={record.notes}
-                                                        onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
+                                                        Có mặt
+                                                    </button>
+                                                    <button
+                                                        type="button"
                                                         disabled={isUser}
-                                                        placeholder="Ghi chú..."
-                                                        className={`w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
-                                                    />
-                                                </td>
-                                            </tr>
+                                                        onClick={() => setStudentStatus(student.id, 'LATE')}
+                                                        className={`min-h-[44px] rounded-lg text-sm font-medium border transition-colors ${
+                                                            record.present && record.status === 'LATE'
+                                                                ? 'bg-yellow-500 text-white border-yellow-500'
+                                                                : 'bg-white text-gray-700 border-gray-300'
+                                                        } ${isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                    >
+                                                        Đi muộn
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isUser}
+                                                        onClick={() => setStudentStatus(student.id, 'ABSENT')}
+                                                        className={`min-h-[44px] rounded-lg text-sm font-medium border transition-colors ${
+                                                            isAbsent
+                                                                ? 'bg-red-600 text-white border-red-600'
+                                                                : 'bg-white text-gray-700 border-gray-300'
+                                                        } ${isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                    >
+                                                        Vắng
+                                                    </button>
+                                                </div>
+                                                <input
+                                                    type="text"
+                                                    value={record.notes}
+                                                    onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
+                                                    disabled={isUser}
+                                                    placeholder="Ghi chú..."
+                                                    className={`mt-3 w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                                                />
+                                            </div>
                                         );
                                     })}
-                                    </tbody>
-                                </table>
+                                </div>
+
+                                {/* Desktop: table */}
+                                <div className="hidden md:block overflow-x-auto">
+                                    <table className="w-full border-collapse">
+                                        <thead>
+                                        <tr className="bg-gray-100 border-b-2 border-gray-200">
+                                            <th className="text-left p-3 w-12">STT</th>
+                                            <th className="text-left p-3">Mã HV</th>
+                                            <th className="text-left p-3">Tên Thánh</th>
+                                            <th className="text-left p-3">Họ và tên</th>
+                                            <th className="text-center p-3 w-24">Có mặt</th>
+                                            <th className="text-left p-3 w-32">Thời gian</th>
+                                            <th className="text-left p-3 w-36">Trạng thái</th>
+                                            <th className="text-left p-3">Ghi chú</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        {filteredStudents.map((student, index) => {
+                                            const record = attendanceData[student.id] || {
+                                                present: true,
+                                                status: 'ON_TIME',
+                                                notes: ''
+                                            };
+                                            const isAbsent = !record.present;
+
+                                            return (
+                                                <tr
+                                                    key={student.id}
+                                                    className={`border-b hover:bg-gray-50 transition-colors ${
+                                                        isAbsent ? 'bg-red-50 opacity-75' :
+                                                        record.isExisting ? 'bg-blue-50/30' : ''
+                                                    }`}
+                                                >
+                                                    <td className="p-3 text-center font-medium">{index + 1}</td>
+                                                    <td className="p-3 font-mono text-sm">{student.studentCode}</td>
+                                                    <td className="p-3 font-medium text-blue-700">
+                                                        {student.christianName || '-'}
+                                                    </td>
+                                                    <td className="p-3 font-medium">
+                                                        {student.fullName}
+                                                    </td>
+                                                    <td className="p-3 text-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={record.present}
+                                                            onChange={(e) => handleAttendanceChange(student.id, 'present', e.target.checked)}
+                                                            disabled={isUser}
+                                                            className={`w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUser ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                                        />
+                                                    </td>
+                                                    <td className="p-3 text-sm font-mono">
+                                                        {record.checkInTime
+                                                            ? record.checkInTime
+                                                            : record.isExisting
+                                                                ? <span className="text-xs text-blue-500 font-sans">đã lưu</span>
+                                                                : '-'
+                                                        }
+                                                    </td>
+                                                    <td className="p-3">
+                                                        <select
+                                                            value={record.present ? record.status : 'ABSENT'}
+                                                            onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
+                                                            disabled={!record.present || isUser}
+                                                            className={`w-full px-2 py-1 text-sm rounded border ${
+                                                                getAttendanceStatusColor(record.present, record.status)
+                                                            } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                        >
+                                                            <option value="ON_TIME">Đúng giờ</option>
+                                                            <option value="LATE">Đi muộn</option>
+                                                            <option value="ABSENT">Vắng</option>
+                                                        </select>
+                                                    </td>
+                                                    <td className="p-3">
+                                                        <input
+                                                            type="text"
+                                                            value={record.notes}
+                                                            onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
+                                                            disabled={isUser}
+                                                            placeholder="Ghi chú..."
+                                                            className={`w-full px-2 py-1 text-sm border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                                                        />
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         ) : (
                             <div className="text-center py-8 text-gray-500">
