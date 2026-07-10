@@ -335,9 +335,9 @@ export const StudentListPage: React.FC = () => {
           ) : (
             <>
               {/* Mobile: card list */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden space-y-2">
                 {students.map((student) => (
-                  <div key={student.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                  <div key={student.id} className="border rounded-lg p-3 bg-white shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-gray-900">{student.fullName}</p>
@@ -348,7 +348,7 @@ export const StudentListPage: React.FC = () => {
                       </div>
                       {statusBadge(student.status)}
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                    <div className="mt-2 grid grid-cols-2 gap-1.5 text-sm">
                       <div>
                         <span className="text-gray-500 block text-xs">Lớp</span>
                         {student.classInfo ? (
@@ -368,7 +368,7 @@ export const StudentListPage: React.FC = () => {
                         <span>{student.parentPhone || '-'}</span>
                       </div>
                     </div>
-                    <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                    <div className="mt-2 flex gap-2 flex-wrap border-t pt-2">
                       {renderActions(student)}
                     </div>
                   </div>

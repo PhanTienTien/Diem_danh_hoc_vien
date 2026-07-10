@@ -276,9 +276,9 @@ export const GlvListPage: React.FC = () => {
                     ) : (
                         <>
                             {/* Mobile: card list */}
-                            <div className="md:hidden space-y-3">
+                            <div className="md:hidden space-y-2">
                                 {glvs.map((glv) => (
-                                    <div key={glv.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                                    <div key={glv.id} className="border rounded-lg p-3 bg-white shadow-sm">
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
                                                 <p className="font-semibold text-gray-900">{glv.fullName}</p>
@@ -288,11 +288,11 @@ export const GlvListPage: React.FC = () => {
                                                 {getPositionLabel(glv.position)}
                                             </span>
                                         </div>
-                                        <div className="mt-2 text-sm space-y-1">
+                                        <div className="mt-1.5 text-sm space-y-0.5">
                                             <p className="text-gray-600">{glv.email}</p>
                                             <p className="text-gray-600">{glv.phoneNumber}</p>
                                         </div>
-                                        <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-sm">
                                             <div>
                                                 <span className="text-gray-500 block text-xs">Lớp phụ trách</span>
                                                 {glv.responsibleClass ? (
@@ -309,9 +309,9 @@ export const GlvListPage: React.FC = () => {
                                             </div>
                                         </div>
                                         {glv.truongNghanh && (
-                                            <p className="mt-2 text-sm font-medium text-blue-700">{getTruongNghanhLabel(glv.truongNghanh)}</p>
+                                            <p className="mt-1.5 text-sm font-medium text-blue-700">{getTruongNghanhLabel(glv.truongNghanh)}</p>
                                         )}
-                                        <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                                        <div className="mt-2 flex gap-2 flex-wrap border-t pt-2">
                                             {renderActions(glv)}
                                         </div>
                                     </div>

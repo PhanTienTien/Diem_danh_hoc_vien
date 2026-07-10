@@ -238,7 +238,7 @@ export const ReportPage: React.FC = () => {
 
           {report && (
             <div>
-              <h2 className="text-2xl font-bold mb-4">
+              <h2 className="text-lg sm:text-2xl font-bold mb-3 sm:mb-4">
                 Báo Cáo Tháng {report.monthName} {report.year}
               </h2>
 
@@ -250,29 +250,29 @@ export const ReportPage: React.FC = () => {
               {renderWeeklyTable(report.week5, 5)}
 
               {/* Monthly Summary */}
-              <div className="mt-8 p-6 bg-green-50 rounded-lg">
-                <h3 className="text-xl font-bold mb-4">Tổng Kết Tháng</h3>
+              <div className="mt-6 sm:mt-8 p-3 sm:p-6 bg-green-50 rounded-lg">
+                <h3 className="text-lg sm:text-xl font-bold mb-3 sm:mb-4">Tổng Kết Tháng</h3>
                 {report.monthlySummary && (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    <div className="bg-white p-4 rounded-lg shadow">
-                      <p className="text-gray-600 text-sm">Tổng số học viên</p>
-                      <p className="text-2xl font-bold text-blue-600">{report.monthlySummary.totalStudents}</p>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4">
+                    <div className="bg-white p-2.5 sm:p-4 rounded-lg shadow">
+                      <p className="text-gray-600 text-xs sm:text-sm">Tổng số học viên</p>
+                      <p className="text-lg sm:text-2xl font-bold text-blue-600">{report.monthlySummary.totalStudents}</p>
                     </div>
-                    <div className="bg-white p-4 rounded-lg shadow">
-                      <p className="text-gray-600 text-sm">Tổng buổi học</p>
-                      <p className="text-2xl font-bold text-green-600">{report.monthlySummary.totalSessions}</p>
+                    <div className="bg-white p-2.5 sm:p-4 rounded-lg shadow">
+                      <p className="text-gray-600 text-xs sm:text-sm">Tổng buổi học</p>
+                      <p className="text-lg sm:text-2xl font-bold text-green-600">{report.monthlySummary.totalSessions}</p>
                     </div>
-                    <div className="bg-white p-4 rounded-lg shadow">
-                      <p className="text-gray-600 text-sm">Tỷ lệ đi học TB</p>
-                      <p className="text-2xl font-bold text-purple-600">{report.monthlySummary.avgAttendanceRate}%</p>
+                    <div className="bg-white p-2.5 sm:p-4 rounded-lg shadow">
+                      <p className="text-gray-600 text-xs sm:text-sm">Tỷ lệ đi học TB</p>
+                      <p className="text-lg sm:text-2xl font-bold text-purple-600">{report.monthlySummary.avgAttendanceRate}%</p>
                     </div>
-                    <div className="bg-white p-4 rounded-lg shadow">
-                      <p className="text-gray-600 text-sm">Học viên tốt nhất</p>
-                      <p className="text-lg font-bold text-green-600">{report.monthlySummary.bestStudent}</p>
+                    <div className="bg-white p-2.5 sm:p-4 rounded-lg shadow">
+                      <p className="text-gray-600 text-xs sm:text-sm">Học viên tốt nhất</p>
+                      <p className="text-sm sm:text-lg font-bold text-green-600">{report.monthlySummary.bestStudent}</p>
                     </div>
-                    <div className="bg-white p-4 rounded-lg shadow">
-                      <p className="text-gray-600 text-sm">Học viên kém nhất</p>
-                      <p className="text-lg font-bold text-red-600">{report.monthlySummary.worstStudent}</p>
+                    <div className="bg-white p-2.5 sm:p-4 rounded-lg shadow">
+                      <p className="text-gray-600 text-xs sm:text-sm">Học viên kém nhất</p>
+                      <p className="text-sm sm:text-lg font-bold text-red-600">{report.monthlySummary.worstStudent}</p>
                     </div>
                   </div>
                 )}

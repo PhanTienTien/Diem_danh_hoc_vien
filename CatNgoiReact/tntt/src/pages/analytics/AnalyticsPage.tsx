@@ -95,13 +95,13 @@ const AnalyticsPage = () => {
 
   return (
     <div className="p-3 sm:p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Phân Tích Điểm Danh</h1>
-        <p className="text-gray-600">Thống kê và phân tích chuyên cần học sinh</p>
+      <div className="mb-4 sm:mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Phân Tích Điểm Danh</h1>
+        <p className="text-sm sm:text-base text-gray-600">Thống kê và phân tích chuyên cần học sinh</p>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-4 mb-6">
+      <div className="bg-white rounded-lg shadow p-3 sm:p-4 mb-4 sm:mb-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Từ ngày</label>
@@ -157,29 +157,29 @@ const AnalyticsPage = () => {
         <div className="space-y-6">
           {/* Class Summary */}
           {classSummary && (
-            <div className="bg-white rounded-lg shadow p-6">
+            <div className="bg-white rounded-lg shadow p-3 sm:p-6">
               <div className="flex items-center gap-2 mb-4">
                 <BarChart3 className="w-6 h-6 text-blue-600" />
-                <h2 className="text-xl font-semibold">Tổng Kết Lớp: {classSummary.className}</h2>
+                <h2 className="text-lg sm:text-xl font-semibold">Tổng Kết Lớp: {classSummary.className}</h2>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div className="bg-blue-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-600">Tỷ lệ đi học trung bình</p>
-                  <p className={`text-2xl font-bold ${getAttendanceRateColor(classSummary.averageAttendanceRate)}`}>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-4 sm:mb-6">
+                <div className="bg-blue-50 rounded-lg p-2.5 sm:p-4">
+                  <p className="text-xs sm:text-sm text-gray-600">Tỷ lệ đi học trung bình</p>
+                  <p className={`text-lg sm:text-2xl font-bold ${getAttendanceRateColor(classSummary.averageAttendanceRate)}`}>
                     {(classSummary.averageAttendanceRate ?? 0).toFixed(1)}%
                   </p>
                 </div>
-                <div className="bg-green-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-600">Tổng số học sinh</p>
-                  <p className="text-2xl font-bold text-green-600">{classSummary.totalStudents}</p>
+                <div className="bg-green-50 rounded-lg p-2.5 sm:p-4">
+                  <p className="text-xs sm:text-sm text-gray-600">Tổng số học sinh</p>
+                  <p className="text-lg sm:text-2xl font-bold text-green-600">{classSummary.totalStudents}</p>
                 </div>
-                <div className="bg-purple-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-600">Khối</p>
-                  <p className="text-2xl font-bold text-purple-600">{classSummary.gradeLevel}</p>
+                <div className="bg-purple-50 rounded-lg p-2.5 sm:p-4">
+                  <p className="text-xs sm:text-sm text-gray-600">Khối</p>
+                  <p className="text-lg sm:text-2xl font-bold text-purple-600">{classSummary.gradeLevel}</p>
                 </div>
-                <div className="bg-orange-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-600">Năm học</p>
-                  <p className="text-2xl font-bold text-orange-600">{classSummary.academicYear}</p>
+                <div className="bg-orange-50 rounded-lg p-2.5 sm:p-4">
+                  <p className="text-xs sm:text-sm text-gray-600">Năm học</p>
+                  <p className="text-lg sm:text-2xl font-bold text-orange-600">{classSummary.academicYear}</p>
                 </div>
               </div>
               
@@ -236,7 +236,7 @@ const AnalyticsPage = () => {
           )}
 
           {/* Top Attendance Students */}
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-white rounded-lg shadow p-3 sm:p-6">
             <div className="flex items-center gap-2 mb-4">
               <TrendingUp className="w-6 h-6 text-green-600" />
               <h2 className="text-xl font-semibold">Top Đi Học Nhiều Nhất</h2>
@@ -312,7 +312,7 @@ const AnalyticsPage = () => {
           </div>
 
           {/* Low Attendance Students */}
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-white rounded-lg shadow p-3 sm:p-6">
             <div className="flex items-center gap-2 mb-4">
               <TrendingDown className="w-6 h-6 text-red-600" />
               <h2 className="text-xl font-semibold">Cần Cải Thiện Chuyên Cần</h2>

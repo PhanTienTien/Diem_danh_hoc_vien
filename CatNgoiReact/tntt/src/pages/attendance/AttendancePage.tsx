@@ -745,7 +745,7 @@ export const AttendancePage: React.FC = () => {
                                 )}
 
                                 {/* Summary - Moved above table */}
-                                <div className="mb-4 p-4 bg-gray-50 rounded-lg flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                                <div className="mb-3 sm:mb-4 p-2.5 sm:p-4 bg-gray-50 rounded-lg flex flex-wrap gap-x-4 sm:gap-x-6 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm">
                   <span className="font-medium">
                     Tổng: {filteredStudents.length} học sinh {searchTerm && `(đã lọc từ ${classStudents.length})`}
                   </span>
@@ -761,7 +761,7 @@ export const AttendancePage: React.FC = () => {
                                 </div>
 
                                 {/* Mobile: card list with big tap-friendly status buttons */}
-                                <div className="md:hidden space-y-3">
+                                <div className="md:hidden space-y-2">
                                     {filteredStudents.map((student, index) => {
                                         const record = attendanceData[student.id] || {
                                             present: true,
@@ -773,7 +773,7 @@ export const AttendancePage: React.FC = () => {
                                         return (
                                             <div
                                                 key={student.id}
-                                                className={`border rounded-lg p-4 shadow-sm ${
+                                                className={`border rounded-lg p-3 shadow-sm ${
                                                     isAbsent ? 'bg-red-50 border-red-200' :
                                                     record.isExisting ? 'bg-blue-50/40 border-blue-200' : 'bg-white'
                                                 }`}
@@ -790,7 +790,7 @@ export const AttendancePage: React.FC = () => {
                                                         {record.checkInTime ? record.checkInTime : record.isExisting ? 'đã lưu' : ''}
                                                     </span>
                                                 </div>
-                                                <div className="mt-3 grid grid-cols-3 gap-2">
+                                                <div className="mt-2 grid grid-cols-3 gap-2">
                                                     <button
                                                         type="button"
                                                         disabled={isUser}
@@ -834,7 +834,7 @@ export const AttendancePage: React.FC = () => {
                                                     onChange={(e) => handleAttendanceChange(student.id, 'notes', e.target.value)}
                                                     disabled={isUser}
                                                     placeholder="Ghi chú..."
-                                                    className={`mt-3 w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                                                    className={`mt-2 w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${isUser ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                                                 />
                                             </div>
                                         );

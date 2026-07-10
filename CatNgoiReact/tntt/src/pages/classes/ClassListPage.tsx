@@ -198,9 +198,9 @@ export const ClassListPage: React.FC = () => {
           ) : (
             <>
               {/* Mobile: card list */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden space-y-2">
                 {classes.map((cls) => (
-                  <div key={cls.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                  <div key={cls.id} className="border rounded-lg p-3 bg-white shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-gray-900">{cls.className}</p>
                       <span className="text-xs text-gray-500">Khối {cls.gradeLevel}</span>
@@ -217,7 +217,7 @@ export const ClassListPage: React.FC = () => {
                         <span className="text-gray-400">-</span>
                       )}
                     </div>
-                    <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                    <div className="mt-2 flex gap-2 flex-wrap border-t pt-2">
                       {renderActions(cls)}
                     </div>
                   </div>

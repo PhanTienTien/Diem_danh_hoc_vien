@@ -223,16 +223,16 @@ export const UserListPage: React.FC = () => {
           ) : (
             <>
               {/* Mobile: card list */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden space-y-2">
                 {users.map((user) => (
-                  <div key={user.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                  <div key={user.id} className="border rounded-lg p-3 bg-white shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-gray-900">{user.username}</p>
                         <p className="text-sm text-gray-500">{user.email}</p>
                       </div>
                     </div>
-                    <div className="mt-2 flex gap-2 flex-wrap">
+                    <div className="mt-1.5 flex gap-2 flex-wrap">
                       <span className={`px-2 py-1 rounded-full text-xs ${getRoleColor(user.role)}`}>
                         {getRoleLabel(user.role)}
                       </span>
@@ -240,7 +240,7 @@ export const UserListPage: React.FC = () => {
                         {getStatusLabel(user.status)}
                       </span>
                     </div>
-                    <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                    <div className="mt-2 flex gap-2 flex-wrap border-t pt-2">
                       <Button size="sm" variant="outline" onClick={() => { setEditingUser(user); setShowModal(true); }}>
                         <Edit className="w-4 h-4" />
                       </Button>
