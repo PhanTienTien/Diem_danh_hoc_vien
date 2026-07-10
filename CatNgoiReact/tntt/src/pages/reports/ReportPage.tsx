@@ -98,7 +98,31 @@ export const ReportPage: React.FC = () => {
     return (
       <div key={weekNum} className="mb-6">
         <h3 className="text-lg font-semibold mb-3">Tuần {weekNum}</h3>
-        <div className="overflow-x-auto">
+
+        {/* Mobile: card list */}
+        <div className="md:hidden space-y-2">
+          {weekData.map((student) => (
+            <div key={student.stt} className="border rounded-lg p-3 bg-white shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium text-gray-900">{student.stt}. {student.fullName}</p>
+                  {student.christianName && <p className="text-sm text-blue-700">{student.christianName}</p>}
+                  <p className="text-xs text-gray-500">{student.studentCode}</p>
+                </div>
+                <span className="text-sm font-semibold whitespace-nowrap">{student.attendanceRate}%</span>
+              </div>
+              <div className="mt-2 flex gap-4 text-sm">
+                <span className="text-gray-500">Tổng: {student.totalSessions}</span>
+                <span className="text-green-600">Có mặt: {student.present}</span>
+                <span className="text-red-600">Vắng: {student.absent}</span>
+                <span className="text-yellow-600">Muộn: {student.late}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop: table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse border border-gray-300">
             <thead>
               <tr className="bg-gray-100">
@@ -144,7 +168,7 @@ export const ReportPage: React.FC = () => {
 
   if (!isAdminOrGlv) {
     return (
-      <div className="p-6">
+      <div className="p-3 sm:p-6">
         <Card>
           <CardContent className="p-6">
             <p className="text-center text-gray-500">Bạn không có quyền truy cập trang này</p>
@@ -155,13 +179,13 @@ export const ReportPage: React.FC = () => {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-6">
       <Card>
         <CardHeader>
           <CardTitle>Báo Cáo Điểm Danh Theo Tháng</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-6 flex-wrap">
+          <div className="flex flex-col sm:flex-row gap-4 mb-6 sm:flex-wrap">
             <div className="flex-1 min-w-[200px]">
               <label className="block text-sm font-medium text-gray-700 mb-1">Chọn tháng</label>
               <Input
@@ -186,8 +210,8 @@ export const ReportPage: React.FC = () => {
                 ))}
               </select>
             </div>
-            <div className="flex items-end gap-2">
-              <Button onClick={handleGenerateReport} disabled={isLoading}>
+            <div className="flex flex-wrap items-end gap-2">
+              <Button onClick={handleGenerateReport} disabled={isLoading} className="flex-1 sm:flex-none">
                 <Calendar className="w-4 h-4 mr-2" />
                 {isLoading ? 'Đang tạo...' : 'Tạo báo cáo'}
               </Button>
@@ -195,6 +219,7 @@ export const ReportPage: React.FC = () => {
                 variant="outline"
                 onClick={handleExportExcel}
                 disabled={!report || isExporting === 'excel'}
+                className="flex-1 sm:flex-none"
               >
                 <FileSpreadsheet className="w-4 h-4 mr-2" />
                 {isExporting === 'excel' ? 'Đang xuất...' : 'Xuất Excel'}
@@ -203,6 +228,7 @@ export const ReportPage: React.FC = () => {
                 variant="outline"
                 onClick={handleExportPdf}
                 disabled={!report || isExporting === 'pdf'}
+                className="flex-1 sm:flex-none"
               >
                 <FileText className="w-4 h-4 mr-2" />
                 {isExporting === 'pdf' ? 'Đang xuất...' : 'Xuất PDF'}
@@ -255,7 +281,27 @@ export const ReportPage: React.FC = () => {
               {/* Weekly Summaries Table */}
               <div className="mt-8">
                 <h3 className="text-xl font-bold mb-4">Tổng Kết Các Tuần</h3>
-                <div className="overflow-x-auto">
+
+                {/* Mobile: card list */}
+                <div className="md:hidden space-y-2">
+                  {report.weeklySummaries.map((summary) => (
+                    <div key={summary.weekNumber} className="border rounded-lg p-3 bg-white shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Tuần {summary.weekNumber}</span>
+                        <span className="text-xs text-gray-500">{summary.startDate} - {summary.endDate}</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <span className="text-green-600">TB Có mặt: {summary.avgPresent}</span>
+                        <span className="text-red-600">TB Vắng: {summary.avgAbsent}</span>
+                        <span className="text-yellow-600">TB Muộn: {summary.avgLate}</span>
+                        <span className="text-gray-600">Số HV: {summary.totalStudents}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop: table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full border-collapse border border-gray-300">
                     <thead>
                       <tr className="bg-gray-100">

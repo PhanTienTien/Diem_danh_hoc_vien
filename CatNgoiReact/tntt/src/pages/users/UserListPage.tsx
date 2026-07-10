@@ -164,7 +164,7 @@ export const UserListPage: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="p-6">
+      <div className="p-3 sm:p-6">
         <Card>
           <CardContent className="p-6">
             <p className="text-center text-gray-500">Bạn không có quyền truy cập trang này</p>
@@ -175,14 +175,14 @@ export const UserListPage: React.FC = () => {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-6">
       <Card>
         <CardHeader>
           <CardTitle>Quản Lý User</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-4">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap gap-4 mb-4">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <Input
                 placeholder="Tìm kiếm theo tên, email..."
@@ -194,7 +194,7 @@ export const UserListPage: React.FC = () => {
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as any)}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 min-w-[140px] sm:flex-none px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="ALL">Tất cả vai trò</option>
               <option value="ADMIN">Admin</option>
@@ -205,14 +205,14 @@ export const UserListPage: React.FC = () => {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 min-w-[140px] sm:flex-none px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="ACTIVE">Hoạt động</option>
               <option value="DISABLED">Vô hiệu hóa</option>
               <option value="LOCKED">Khóa</option>
             </select>
-            <Button onClick={() => { setEditingUser(null); setShowModal(true); }}>
+            <Button className="w-full sm:w-auto" onClick={() => { setEditingUser(null); setShowModal(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Thêm mới
             </Button>
@@ -222,7 +222,38 @@ export const UserListPage: React.FC = () => {
             <div className="text-center py-8">Đang tải...</div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              {/* Mobile: card list */}
+              <div className="md:hidden space-y-3">
+                {users.map((user) => (
+                  <div key={user.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-gray-900">{user.username}</p>
+                        <p className="text-sm text-gray-500">{user.email}</p>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex gap-2 flex-wrap">
+                      <span className={`px-2 py-1 rounded-full text-xs ${getRoleColor(user.role)}`}>
+                        {getRoleLabel(user.role)}
+                      </span>
+                      <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(user.status)}`}>
+                        {getStatusLabel(user.status)}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                      <Button size="sm" variant="outline" onClick={() => { setEditingUser(user); setShowModal(true); }}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => handleDelete(user.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop: table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">

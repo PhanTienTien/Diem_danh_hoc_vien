@@ -113,8 +113,47 @@ export const ClassListPage: React.FC = () => {
     }
   };
 
+  const renderActions = (cls: Class) => (
+    <>
+      {!isUser && (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
+            title="Thêm học sinh vào lớp"
+          >
+            <UserPlus className="w-4 h-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => { setAssigningClass(cls); setShowAssignModal(true); }}
+            title="Phân công GLV quản lý lớp"
+          >
+            <UserCheck className="w-4 h-4" />
+          </Button>
+        </>
+      )}
+      {canEdit ? (
+        <>
+          <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
+            <Edit className="w-4 h-4" />
+          </Button>
+          <Button size="sm" variant="danger" onClick={() => handleDelete(cls.id)}>
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </>
+      ) : (
+        <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
+          <Eye className="w-4 h-4" />
+        </Button>
+      )}
+    </>
+  );
+
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-6">
       <Card>
         <CardHeader>
           <CardTitle>Danh Sách Lớp</CardTitle>
@@ -131,23 +170,23 @@ export const ClassListPage: React.FC = () => {
               placeholder="Năm học (ví dụ: 2023-2024)"
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              className="w-48"
+              className="w-full sm:w-48"
             />
             <Input
               placeholder="Khối (1-12)"
               value={gradeFilter}
               onChange={(e) => setGradeFilter(e.target.value)}
-              className="w-24"
+              className="w-full sm:w-24"
               type="number"
               min={1}
               max={12}
             />
-            <Button onClick={handleSearch}>
+            <Button className="w-full sm:w-auto" onClick={handleSearch}>
               <Search className="w-4 h-4 mr-2" />
               Tìm kiếm
             </Button>
             {canCreate && (
-              <Button onClick={() => { setEditingClass(null); setShowModal(true); }}>
+              <Button className="w-full sm:w-auto" onClick={() => { setEditingClass(null); setShowModal(true); }}>
                 <Plus className="w-4 h-4 mr-2" />
                 Thêm mới
               </Button>
@@ -158,7 +197,35 @@ export const ClassListPage: React.FC = () => {
             <div className="text-center py-8">Đang tải...</div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              {/* Mobile: card list */}
+              <div className="md:hidden space-y-3">
+                {classes.map((cls) => (
+                  <div key={cls.id} className="border rounded-lg p-4 bg-white shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-gray-900">{cls.className}</p>
+                      <span className="text-xs text-gray-500">Khối {cls.gradeLevel}</span>
+                    </div>
+                    <p className="text-sm text-gray-500 mt-0.5">Năm học: {cls.academicYear}</p>
+                    <div className="mt-2 text-sm">
+                      <span className="text-gray-500 block text-xs">GLV Trưởng</span>
+                      {cls.leaderGlv ? (
+                        <div>
+                          <span className="font-medium text-blue-700">{cls.leaderGlv.christianName || ''} {cls.leaderGlv.fullName}</span>
+                          <span className="block text-xs text-gray-500">{cls.leaderGlv.email}</span>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex gap-2 flex-wrap border-t pt-3">
+                      {renderActions(cls)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop: table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">
@@ -187,40 +254,7 @@ export const ClassListPage: React.FC = () => {
                         </td>
                         <td className="p-3">
                           <div className="flex gap-2">
-                            {!isUser && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => navigate('/students', { state: { preselectedClass: cls } })}
-                                  title="Thêm học sinh vào lớp"
-                                >
-                                  <UserPlus className="w-4 h-4" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => { setAssigningClass(cls); setShowAssignModal(true); }}
-                                  title="Phân công GLV quản lý lớp"
-                                >
-                                  <UserCheck className="w-4 h-4" />
-                                </Button>
-                              </>
-                            )}
-                            {canEdit ? (
-                              <>
-                                <Button size="sm" variant="outline" onClick={() => { setEditingClass(cls); setShowModal(true); }}>
-                                  <Edit className="w-4 h-4" />
-                                </Button>
-                                <Button size="sm" variant="danger" onClick={() => handleDelete(cls.id)}>
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </>
-                            ) : (
-                              <Button size="sm" variant="outline" onClick={() => { setViewingClass(cls); setShowModal(true); }}>
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                            )}
+                            {renderActions(cls)}
                           </div>
                         </td>
                       </tr>
@@ -455,7 +489,7 @@ const GlvAssignModal: React.FC<{
                     type="checkbox"
                     checked={assignedIds.has(glv.id)}
                     onChange={() => handleToggle(glv.id)}
-                    className="mt-1 h-4 w-4 accent-blue-600"
+                    className="mt-1 h-5 w-5 accent-blue-600"
                   />
                   <div className="min-w-0">
                     <div className="font-medium text-sm">
@@ -494,7 +528,7 @@ const ClassView: React.FC<{
         <label className="text-sm font-medium text-gray-700">Tên lớp</label>
         <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.className}</p>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="text-sm font-medium text-gray-700">Năm học</label>
           <p className="mt-1 p-2 bg-gray-50 rounded border">{classData.academicYear}</p>

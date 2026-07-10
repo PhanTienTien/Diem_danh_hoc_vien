@@ -94,7 +94,7 @@ const AnalyticsPage = () => {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-6">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Phân Tích Điểm Danh</h1>
         <p className="text-gray-600">Thống kê và phân tích chuyên cần học sinh</p>
@@ -184,7 +184,27 @@ const AnalyticsPage = () => {
               </div>
               
               <h3 className="font-semibold mb-3">Chi tiết từng học sinh</h3>
-              <div className="overflow-x-auto">
+
+              {/* Mobile: card list */}
+              <div className="md:hidden space-y-2">
+                {classSummary.studentSummaries.map((student) => (
+                  <div key={student.studentId} className="border rounded-lg p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-gray-900">{student.fullName}</p>
+                        <p className="text-xs text-gray-500">{student.studentCode}</p>
+                      </div>
+                      <span className={`px-2 py-1 text-sm font-medium rounded-full whitespace-nowrap ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                        {(student.attendanceRate ?? 0).toFixed(1)}%
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-600">Đi học: {student.attendedSessions}/{student.totalSessions}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop: table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
@@ -225,7 +245,33 @@ const AnalyticsPage = () => {
               Xếp theo số buổi vắng ít nhất trong năm học {academicYear} (2 buổi có phép tính bằng 1 buổi vắng),
               không phụ thuộc khoảng ngày đã chọn ở trên.
             </p>
-            <div className="overflow-x-auto">
+            {/* Mobile: card list */}
+            <div className="md:hidden space-y-2">
+              {topStudents.map((student) => (
+                <div key={student.studentId} className="border rounded-lg p-3 flex items-start gap-3">
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-green-100 text-green-800 font-bold shrink-0">
+                    {student.rank}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-gray-900">{student.fullName}</p>
+                        <p className="text-xs text-gray-500">{student.studentCode} · {student.className}</p>
+                      </div>
+                      <span className={`px-2 py-1 text-sm font-medium rounded-full whitespace-nowrap ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                        {(student.attendanceRate ?? 0).toFixed(1)}%
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-600">
+                      Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.absentCount}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
@@ -274,7 +320,33 @@ const AnalyticsPage = () => {
             <p className="text-sm text-gray-500 mb-4">
               Học sinh có từ 1 buổi vắng (quy đổi) trở lên trong năm học {academicYear} — tối đa cho phép 3 buổi.
             </p>
-            <div className="overflow-x-auto">
+            {/* Mobile: card list */}
+            <div className="md:hidden space-y-2">
+              {lowStudents.map((student) => (
+                <div key={student.studentId} className="border rounded-lg p-3 flex items-start gap-3">
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-800 font-bold shrink-0">
+                    {student.rank}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-gray-900">{student.fullName}</p>
+                        <p className="text-xs text-gray-500">{student.studentCode} · {student.className}</p>
+                      </div>
+                      <span className={`px-2 py-1 text-sm font-medium rounded-full whitespace-nowrap ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                        {(student.attendanceRate ?? 0).toFixed(1)}%
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-600">
+                      Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.absentCount}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
