@@ -211,28 +211,28 @@ export const Dashboard: React.FC = () => {
     {
       title: 'Tổng số học sinh',
       value: activeStudents,
-      icon: <Users className="w-8 h-8 text-blue-600" />,
+      icon: <Users className="w-5 h-5 sm:w-8 sm:h-8 text-blue-600" />,
       color: 'bg-blue-50',
       description: 'Học sinh đang hoạt động',
     },
     {
       title: 'Tổng số lớp',
       value: activeClasses,
-      icon: <GraduationCap className="w-8 h-8 text-green-600" />,
+      icon: <GraduationCap className="w-5 h-5 sm:w-8 sm:h-8 text-green-600" />,
       color: 'bg-green-50',
       description: 'Lớp học đang hoạt động',
     },
     {
       title: 'Tổng số GLV',
       value: glvs.length,
-      icon: <UserCheck className="w-8 h-8 text-purple-600" />,
+      icon: <UserCheck className="w-5 h-5 sm:w-8 sm:h-8 text-purple-600" />,
       color: 'bg-purple-50',
       description: 'Giáo lý viên',
     },
     {
       title: 'Điểm danh hôm nay',
       value: todayAttendance,
-      icon: <Calendar className="w-8 h-8 text-orange-600" />,
+      icon: <Calendar className="w-5 h-5 sm:w-8 sm:h-8 text-orange-600" />,
       color: 'bg-orange-50',
       description: new Date().toLocaleDateString('vi-VN'),
     },
@@ -240,7 +240,7 @@ export const Dashboard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="p-6">
+      <div className="p-3 sm:p-6">
         <div className="text-center py-12">Đang tải dữ liệu...</div>
       </div>
     );
@@ -248,7 +248,7 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="p-6">
-      <h1 className="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4 sm:mb-6">Dashboard</h1>
 
       {showAttendanceWarning && unmarkedClasses.length > 0 && (
         <Card className="mb-6 border-red-300 bg-red-50">
@@ -397,22 +397,22 @@ export const Dashboard: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-gray-600 mb-1">Tổng cảnh báo</p>
-                <p className="text-2xl font-bold text-blue-700">{warningStats.totalWarnings}</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
+              <div className="p-2.5 sm:p-4 bg-blue-50 rounded-lg">
+                <p className="text-xs sm:text-sm text-gray-600 mb-0.5 sm:mb-1">Tổng cảnh báo</p>
+                <p className="text-lg sm:text-2xl font-bold text-blue-700">{warningStats.totalWarnings}</p>
               </div>
-              <div className="p-4 bg-red-50 rounded-lg">
-                <p className="text-sm text-gray-600 mb-1">Chưa xác nhận</p>
-                <p className="text-2xl font-bold text-red-700">{warningStats.unacknowledgedWarnings}</p>
+              <div className="p-2.5 sm:p-4 bg-red-50 rounded-lg">
+                <p className="text-xs sm:text-sm text-gray-600 mb-0.5 sm:mb-1">Chưa xác nhận</p>
+                <p className="text-lg sm:text-2xl font-bold text-red-700">{warningStats.unacknowledgedWarnings}</p>
               </div>
-              <div className="p-4 bg-yellow-50 rounded-lg">
-                <p className="text-sm text-gray-600 mb-1">Cảnh báo</p>
-                <p className="text-2xl font-bold text-yellow-700">{warningStats.warningCount}</p>
+              <div className="p-2.5 sm:p-4 bg-yellow-50 rounded-lg">
+                <p className="text-xs sm:text-sm text-gray-600 mb-0.5 sm:mb-1">Cảnh báo</p>
+                <p className="text-lg sm:text-2xl font-bold text-yellow-700">{warningStats.warningCount}</p>
               </div>
-              <div className="p-4 bg-orange-50 rounded-lg">
-                <p className="text-sm text-gray-600 mb-1">Nghiêm trọng</p>
-                <p className="text-2xl font-bold text-orange-700">{warningStats.criticalCount}</p>
+              <div className="p-2.5 sm:p-4 bg-orange-50 rounded-lg">
+                <p className="text-xs sm:text-sm text-gray-600 mb-0.5 sm:mb-1">Nghiêm trọng</p>
+                <p className="text-lg sm:text-2xl font-bold text-orange-700">{warningStats.criticalCount}</p>
               </div>
             </div>
           </CardContent>
@@ -458,17 +458,17 @@ export const Dashboard: React.FC = () => {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6 mb-4 sm:mb-8">
         {stats.map((stat, index) => (
           <Card key={index} className="hover:shadow-lg transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600 mb-1">{stat.title}</p>
-                  <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
-                  <p className="text-xs text-gray-500 mt-1">{stat.description}</p>
+            <CardContent className="p-3 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm text-gray-600 mb-0.5 sm:mb-1 truncate">{stat.title}</p>
+                  <p className="text-xl sm:text-3xl font-bold text-gray-900">{stat.value}</p>
+                  <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1 truncate">{stat.description}</p>
                 </div>
-                <div className={`${stat.color} p-4 rounded-full`}>
+                <div className={`${stat.color} p-2 sm:p-4 rounded-full shrink-0`}>
                   {stat.icon}
                 </div>
               </div>
@@ -515,22 +515,22 @@ export const Dashboard: React.FC = () => {
           <CardTitle>Hướng dẫn sử dụng nhanh</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 border rounded-lg hover:border-blue-500 transition-colors cursor-pointer">
-              <h3 className="font-semibold mb-2">👨‍🎓 Quản lý Học sinh</h3>
-              <p className="text-sm text-gray-600">Thêm, sửa, xóa và tìm kiếm thông tin học sinh</p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+            <div className="p-2.5 sm:p-4 border rounded-lg hover:border-blue-500 transition-colors cursor-pointer">
+              <h3 className="text-sm sm:text-base font-semibold mb-1 sm:mb-2">👨‍🎓 Quản lý Học sinh</h3>
+              <p className="text-xs sm:text-sm text-gray-600">Thêm, sửa, xóa và tìm kiếm thông tin học sinh</p>
             </div>
-            <div className="p-4 border rounded-lg hover:border-green-500 transition-colors cursor-pointer">
-              <h3 className="font-semibold mb-2">📚 Quản lý Lớp</h3>
-              <p className="text-sm text-gray-600">Tổ chức và quản lý các lớp học</p>
+            <div className="p-2.5 sm:p-4 border rounded-lg hover:border-green-500 transition-colors cursor-pointer">
+              <h3 className="text-sm sm:text-base font-semibold mb-1 sm:mb-2">📚 Quản lý Lớp</h3>
+              <p className="text-xs sm:text-sm text-gray-600">Tổ chức và quản lý các lớp học</p>
             </div>
-            <div className="p-4 border rounded-lg hover:border-purple-500 transition-colors cursor-pointer">
-              <h3 className="font-semibold mb-2">👨‍🏫 Quản lý GLV</h3>
-              <p className="text-sm text-gray-600">Quản lý Giáo Lý Viên và phân công</p>
+            <div className="p-2.5 sm:p-4 border rounded-lg hover:border-purple-500 transition-colors cursor-pointer">
+              <h3 className="text-sm sm:text-base font-semibold mb-1 sm:mb-2">👨‍🏫 Quản lý GLV</h3>
+              <p className="text-xs sm:text-sm text-gray-600">Quản lý Giáo Lý Viên và phân công</p>
             </div>
-            <div className="p-4 border rounded-lg hover:border-orange-500 transition-colors cursor-pointer">
-              <h3 className="font-semibold mb-2">📊 Điểm danh</h3>
-              <p className="text-sm text-gray-600">Điểm danh thủ công hoặc qua QR Code</p>
+            <div className="p-2.5 sm:p-4 border rounded-lg hover:border-orange-500 transition-colors cursor-pointer">
+              <h3 className="text-sm sm:text-base font-semibold mb-1 sm:mb-2">📊 Điểm danh</h3>
+              <p className="text-xs sm:text-sm text-gray-600">Điểm danh thủ công hoặc qua QR Code</p>
             </div>
           </div>
         </CardContent>
