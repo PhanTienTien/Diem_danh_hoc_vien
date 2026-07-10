@@ -293,7 +293,7 @@ spring:
 jwt:
   secret: mySecretKey123456789012345678901234567890
   access-token-expiration: 3600  # 1 hour
-  refresh-token-expiration: 604800  # 7 days
+  refresh-token-expiration: 86400  # 1 day
 
 # OTP Configuration
 otp:

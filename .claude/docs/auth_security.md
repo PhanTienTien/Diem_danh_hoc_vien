@@ -5,7 +5,7 @@
 | Token | Expiry | Storage (server) | Storage (client) |
 |---|---|---|---|
 | Access token | 1 h (`jwt.access-token-expiration=3600`) | Stateless — not stored | `localStorage.accessToken` |
-| Refresh token | 7 d (`jwt.refresh-token-expiration=604800`) | Redis key `refresh::{username}` | `localStorage.refreshToken` |
+| Refresh token | 1 d (`jwt.refresh-token-expiration=86400`) | Redis key `refresh::{username}` | `localStorage.refreshToken` |
 
 On logout, the access token is blacklisted in Redis (`blacklist::{token}`) until it naturally expires.
 On refresh, both tokens are rotated.

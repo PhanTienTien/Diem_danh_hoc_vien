@@ -10,11 +10,11 @@ import java.sql.Statement;
 
 /**
  * Safety-net migration: adds full_name and phone_number to users if they are
- * missing.  Runs after V2/V3 regardless of their success or failed state
- * (Flyway is configured with ignore-migration-patterns: *:failed).
+ * missing (in case V2's "IF NOT EXISTS" ALTER TABLE syntax, which requires
+ * MySQL 8.0.29+, silently didn't apply on an older MySQL instance).
  *
  * Uses INFORMATION_SCHEMA so it works on both MySQL 5.7 and 8.0 without
- * relying on the "IF NOT EXISTS" ALTER TABLE syntax (MySQL 8.0.3+).
+ * relying on the "IF NOT EXISTS" ALTER TABLE syntax.
  */
 public class V4__EnsureUserColumns extends BaseJavaMigration {
 
