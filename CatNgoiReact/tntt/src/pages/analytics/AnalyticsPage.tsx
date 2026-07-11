@@ -1,10 +1,56 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import type { FC } from 'react';
+import { createPortal } from 'react-dom';
 import { reportService } from '../../services/reportService';
 import { studentService } from '../../services/studentService';
 import { classService } from '../../services/classService';
 import type { StudentRanking, AttendanceRate, ClassAttendanceSummary, Class } from '../../types';
-import { Calendar, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
+import { Calendar, TrendingUp, TrendingDown, Users, BarChart3, Info } from 'lucide-react';
 import { toLocalDateString } from '../../utils/date';
+
+// "Vắng (quy đổi)" chỉ hiển thị phần quy đổi từ EXCUSED/LATE — KHÔNG gồm số buổi vắng thật
+// (ABSENT), vì số đó đã suy ra được từ "Tổng - Đi học". Số dùng để xếp hạng/tính ngưỡng ở
+// backend (absentCount) vẫn là vắng thật + quy đổi, chỉ có cột hiển thị này là khác.
+const ABSENT_CONVERTED_EXPLANATION =
+  'Vắng (quy đổi) chỉ tính phần quy đổi từ vắng có phép/đi muộn, không gồm số buổi vắng thật (đã thấy qua Tổng - Đi học).\nCứ 2 buổi vắng có phép (được duyệt) = 1 buổi vắng.\nCứ 3 buổi đi muộn liên tiếp = 1 buổi vắng.';
+
+// Custom tooltip instead of the native `title` attribute — native tooltips have a long hover
+// delay and the icon hit-target is tiny, so they were effectively invisible to users. Rendered
+// via portal directly under <body> (position: fixed, coords from getBoundingClientRect) instead
+// of an absolutely-positioned child, because the table headers live inside an
+// `overflow-x-auto` scroll container that clips any child overflowing its bounds.
+const InfoTooltip: FC<{ text: string }> = ({ text }) => {
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const iconRef = useRef<HTMLSpanElement>(null);
+
+  const show = () => {
+    const rect = iconRef.current?.getBoundingClientRect();
+    if (rect) setCoords({ top: rect.top, left: rect.left + rect.width / 2 });
+  };
+  const hide = () => setCoords(null);
+
+  return (
+    <>
+      <span
+        ref={iconRef}
+        className="inline-flex align-middle cursor-help"
+        onMouseEnter={show}
+        onMouseLeave={hide}
+      >
+        <Info className="w-3.5 h-3.5 text-gray-400" />
+      </span>
+      {coords && createPortal(
+        <span
+          className="fixed z-[9999] -translate-x-1/2 -translate-y-full w-56 rounded-md bg-gray-800 px-2.5 py-1.5 text-xs font-normal normal-case leading-snug text-white shadow-lg whitespace-pre-line pointer-events-none"
+          style={{ top: coords.top - 8, left: coords.left }}
+        >
+          {text}
+        </span>,
+        document.body
+      )}
+    </>
+  );
+};
 
 const AnalyticsPage = () => {
   const [startDate, setStartDate] = useState(() => {
@@ -242,8 +288,8 @@ const AnalyticsPage = () => {
               <h2 className="text-xl font-semibold">Top Đi Học Nhiều Nhất</h2>
             </div>
             <p className="text-sm text-gray-500 mb-4">
-              Xếp theo số buổi vắng ít nhất trong năm học {academicYear} (2 buổi có phép tính bằng 1 buổi vắng),
-              không phụ thuộc khoảng ngày đã chọn ở trên.
+              Xếp theo số buổi vắng (quy đổi) ít nhất trong năm học {academicYear} — cứ 2 buổi có phép hoặc
+              3 buổi đi muộn tính bằng 1 buổi vắng, không phụ thuộc khoảng ngày đã chọn ở trên.
             </p>
             {/* Mobile: card list */}
             <div className="md:hidden space-y-2">
@@ -258,12 +304,13 @@ const AnalyticsPage = () => {
                         <p className="font-medium text-gray-900">{student.fullName}</p>
                         <p className="text-xs text-gray-500">{student.studentCode} · {student.className}</p>
                       </div>
-                      <span className={`px-2 py-1 text-sm font-medium rounded-full whitespace-nowrap ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                      <span className="px-2 py-1 text-sm font-medium rounded-full whitespace-nowrap bg-green-100 text-green-800">
                         {(student.attendanceRate ?? 0).toFixed(1)}%
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-600">
-                      Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.absentCount}
+                    <p className="mt-1 text-sm text-gray-600 inline-flex items-center gap-1 flex-wrap">
+                      <span>Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.convertedAbsentCount}</span>
+                      <InfoTooltip text={ABSENT_CONVERTED_EXPLANATION} />
                     </p>
                   </div>
                 </div>
@@ -281,7 +328,12 @@ const AnalyticsPage = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vắng (quy đổi)</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      <span className="inline-flex items-center gap-1">
+                        Vắng (quy đổi)
+                        <InfoTooltip text={ABSENT_CONVERTED_EXPLANATION} />
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -296,14 +348,14 @@ const AnalyticsPage = () => {
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.fullName}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.className}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className={`px-2 py-1 text-sm font-medium rounded-full ${getAttendanceRateBg(student.attendanceRate)} ${getAttendanceRateColor(student.attendanceRate)}`}>
+                        <span className="px-2 py-1 text-sm font-medium rounded-full bg-green-100 text-green-800">
                           {(student.attendanceRate ?? 0).toFixed(1)}%
                         </span>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                         {student.attendedSessions}/{student.totalSessions}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.absentCount}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.convertedAbsentCount}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -319,6 +371,7 @@ const AnalyticsPage = () => {
             </div>
             <p className="text-sm text-gray-500 mb-4">
               Học sinh có từ 1 buổi vắng (quy đổi) trở lên trong năm học {academicYear} — tối đa cho phép 3 buổi.
+              Cứ 2 buổi có phép hoặc 3 buổi đi muộn tính bằng 1 buổi vắng.
             </p>
             {/* Mobile: card list */}
             <div className="md:hidden space-y-2">
@@ -337,8 +390,9 @@ const AnalyticsPage = () => {
                         {(student.attendanceRate ?? 0).toFixed(1)}%
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-600">
-                      Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.absentCount}
+                    <p className="mt-1 text-sm text-gray-600 inline-flex items-center gap-1 flex-wrap">
+                      <span>Đi học: {student.attendedSessions}/{student.totalSessions} · Vắng (quy đổi): {student.convertedAbsentCount}</span>
+                      <InfoTooltip text={ABSENT_CONVERTED_EXPLANATION} />
                     </p>
                   </div>
                 </div>
@@ -356,7 +410,12 @@ const AnalyticsPage = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lớp</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tỷ lệ</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Đi học/Tổng</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vắng (quy đổi)</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      <span className="inline-flex items-center gap-1">
+                        Vắng (quy đổi)
+                        <InfoTooltip text={ABSENT_CONVERTED_EXPLANATION} />
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -378,7 +437,7 @@ const AnalyticsPage = () => {
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                         {student.attendedSessions}/{student.totalSessions}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.absentCount}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{student.convertedAbsentCount}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -70,6 +70,7 @@ export const attendanceService = {
     presentCount: number;
     lateCount: number;
     absentCount: number;
+    excusedCount: number;
     notes?: string;
   }): Promise<ApiResponse<void>> => {
     const response = await api.post<ApiResponse<void>>('/api/attendance/summary', data);

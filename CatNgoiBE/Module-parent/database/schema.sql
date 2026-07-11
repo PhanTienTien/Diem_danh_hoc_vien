@@ -193,6 +193,7 @@ CREATE TABLE IF NOT EXISTS class_attendance_summary (
     present_count INT NOT NULL,
     late_count INT NOT NULL,
     absent_count INT NOT NULL,
+    excused_count INT NOT NULL DEFAULT 0,
     notes TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

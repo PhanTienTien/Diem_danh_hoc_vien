@@ -40,6 +40,9 @@ public class ClassAttendanceSummary extends BaseEntity {
     @Column(name = "absent_count", nullable = false)
     private Integer absentCount;
 
+    @Column(name = "excused_count", nullable = false)
+    private Integer excusedCount;
+
     @Column(name = "notes")
     private String notes;
 
@@ -56,6 +59,7 @@ public class ClassAttendanceSummary extends BaseEntity {
         private Integer presentCount;
         private Integer lateCount;
         private Integer absentCount;
+        private Integer excusedCount;
         private String notes;
         private String createdBy;
 
@@ -89,6 +93,11 @@ public class ClassAttendanceSummary extends BaseEntity {
             return this;
         }
 
+        public ClassAttendanceSummaryBuilder excusedCount(Integer excusedCount) {
+            this.excusedCount = excusedCount;
+            return this;
+        }
+
         public ClassAttendanceSummaryBuilder notes(String notes) {
             this.notes = notes;
             return this;
@@ -107,6 +116,7 @@ public class ClassAttendanceSummary extends BaseEntity {
             summary.presentCount = this.presentCount;
             summary.lateCount = this.lateCount;
             summary.absentCount = this.absentCount;
+            summary.excusedCount = this.excusedCount;
             summary.notes = this.notes;
             summary.setCreatedBy(this.createdBy);
             return summary;

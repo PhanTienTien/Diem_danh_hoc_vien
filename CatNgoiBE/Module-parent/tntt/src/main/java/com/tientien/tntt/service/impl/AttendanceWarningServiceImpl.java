@@ -41,8 +41,11 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
     private final StudentRepository studentRepository;
     private final EnrollmentRepository enrollmentRepository;
 
-    private static final int CONSECUTIVE_ABSENCES_THRESHOLD = 3;
-    private static final int MONTHLY_ABSENCES_THRESHOLD = 5;
+    private static final int CONSECUTIVE_ABSENCES_THRESHOLD = 2;
+    private static final int MONTHLY_ABSENCES_THRESHOLD = 2;
+    // Quy đổi: 2 buổi vắng có phép (EXCUSED) = 1 buổi vắng; 3 buổi đi muộn (LATE) liên tiếp = 1 buổi vắng
+    private static final int EXCUSED_PER_ABSENCE = 2;
+    private static final int LATE_STREAK_PER_ABSENCE = 3;
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -53,29 +56,29 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
 
             LocalDate today = LocalDate.now();
 
-            // Kiểm tra nghỉ liên tiếp (3 buổi)
+            // Kiểm tra nghỉ liên tiếp (quy đổi: ABSENT +1, 3 LATE liên tiếp = +1, ngưỡng WARNING)
             int consecutiveAbsences = countConsecutiveAbsences(studentId, today);
             if (consecutiveAbsences >= CONSECUTIVE_ABSENCES_THRESHOLD) {
                 // Kiểm tra đã có cảnh báo WARNING cho ngày hôm nay chưa
                 Optional<AttendanceWarning> existingWarning = warningRepository.findByStudentAndLevelAndDate(studentId, WarningLevel.WARNING, today);
                 if (existingWarning.isEmpty()) {
                     createWarningInternal(student, WarningLevel.WARNING,
-                            String.format("Học sinh nghỉ liên tiếp %d buổi", consecutiveAbsences),
+                            String.format("Học sinh nghỉ liên tiếp %d buổi (quy đổi)", consecutiveAbsences),
                             triggeredBy);
-                    log.info("Created WARNING for student {}: {} consecutive absences", student.getStudentCode(), consecutiveAbsences);
+                    log.info("Created WARNING for student {}: {} consecutive absences (converted)", student.getStudentCode(), consecutiveAbsences);
                 }
             }
 
-            // Kiểm tra nghỉ trong tháng (5 buổi)
+            // Kiểm tra nghỉ trong tháng (quy đổi: ABSENT +1, 2 EXCUSED = +1, 3 LATE = +1, ngưỡng CRITICAL)
             int monthlyAbsences = countMonthlyAbsences(studentId, today.getYear(), today.getMonthValue());
             if (monthlyAbsences >= MONTHLY_ABSENCES_THRESHOLD) {
                 // Kiểm tra đã có cảnh báo CRITICAL cho ngày hôm nay chưa
                 Optional<AttendanceWarning> existingWarning = warningRepository.findByStudentAndLevelAndDate(studentId, WarningLevel.CRITICAL, today);
                 if (existingWarning.isEmpty()) {
                     createWarningInternal(student, WarningLevel.CRITICAL,
-                            String.format("Học sinh nghỉ %d buổi trong tháng %d/%d", monthlyAbsences, today.getMonthValue(), today.getYear()),
+                            String.format("Học sinh nghỉ %d buổi (quy đổi) trong tháng %d/%d", monthlyAbsences, today.getMonthValue(), today.getYear()),
                             triggeredBy);
-                    log.info("Created CRITICAL for student {}: {} monthly absences", student.getStudentCode(), monthlyAbsences);
+                    log.info("Created CRITICAL for student {}: {} monthly absences (converted)", student.getStudentCode(), monthlyAbsences);
                 }
             }
 
@@ -275,17 +278,25 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
                 .collect(Collectors.toList());
 
         int consecutiveCount = 0;
+        int lateStreak = 0;
 
         for (Attendance attendance : sortedAttendances) {
-            if (attendance.getStatus() == AttendanceStatus.ABSENT) {
+            AttendanceStatus status = attendance.getStatus();
+            if (status == AttendanceStatus.ABSENT) {
                 consecutiveCount++;
-            } else if (attendance.getStatus() == AttendanceStatus.PRESENT ||
-                       attendance.getStatus() == AttendanceStatus.LATE) {
-                // Nếu đi học hoặc đi muộn thì dừng đếm
+                lateStreak = 0;
+            } else if (status == AttendanceStatus.LATE) {
+                // 3 buổi đi muộn liên tiếp quy đổi = 1 buổi vắng
+                lateStreak++;
+                if (lateStreak == LATE_STREAK_PER_ABSENCE) {
+                    consecutiveCount++;
+                    lateStreak = 0;
+                }
+            } else if (status == AttendanceStatus.PRESENT) {
+                // Đi học đúng giờ thì dừng đếm và reset chuỗi đi muộn
                 break;
             }
-            // EXCUSED (có phép) không tính là nghỉ, nhưng cũng không reset chuỗi liên tiếp
-            // Tùy logic nghiệp vụ, ở đây coi như EXCUSED không làm tăng số buổi nghỉ liên tiếp
+            // EXCUSED (có phép) không tính là nghỉ, không reset chuỗi liên tiếp/chuỗi đi muộn
         }
 
         return consecutiveCount;
@@ -301,10 +312,22 @@ public class AttendanceWarningServiceImpl implements AttendanceWarningService {
         List<Attendance> attendances = attendanceRepository.findByStudentIdAndAttendanceDateBetween(
                 studentId, startOfMonth, endOfMonth);
 
-        return (int) attendances.stream()
+        List<Attendance> activeAttendances = attendances.stream()
                 .filter(a -> !a.getIsDeleted())
+                .collect(Collectors.toList());
+
+        long absentCount = activeAttendances.stream()
                 .filter(a -> a.getStatus() == AttendanceStatus.ABSENT)
                 .count();
+        long excusedCount = activeAttendances.stream()
+                .filter(a -> a.getStatus() == AttendanceStatus.EXCUSED)
+                .count();
+        long lateCount = activeAttendances.stream()
+                .filter(a -> a.getStatus() == AttendanceStatus.LATE)
+                .count();
+
+        // Quy đổi: 2 EXCUSED = 1 vắng, 3 LATE = 1 vắng
+        return (int) (absentCount + excusedCount / EXCUSED_PER_ABSENCE + lateCount / LATE_STREAK_PER_ABSENCE);
     }
 
     private AttendanceWarningDTO convertToDTO(AttendanceWarning warning) {
