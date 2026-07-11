@@ -38,7 +38,7 @@ const formatTime = (isoString?: string | null): string => {
 type AttendanceRecord = {
     studentId: number;
     present: boolean;
-    status: 'ON_TIME' | 'LATE' | 'ABSENT';
+    status: 'ON_TIME' | 'LATE' | 'ABSENT' | 'EXCUSED';
     notes: string;
     checkInTime?: string;
     isExisting?: boolean;
@@ -228,10 +228,19 @@ export const AttendancePage: React.FC = () => {
                 return;
             }
             const existingAttendance = attendances.find(a => a.student.id === student.id);
+            const serverStatus = existingAttendance?.status;
+            // Default (no record yet) is ABSENT — teacher must explicitly mark a student
+            // present/late/excused; PRESENT/LATE map to the "present" checkbox, ABSENT/EXCUSED don't.
+            const present = serverStatus === 'PRESENT' || serverStatus === 'LATE';
+            const status: AttendanceRecord['status'] =
+                serverStatus === 'PRESENT' ? 'ON_TIME' :
+                serverStatus === 'LATE' ? 'LATE' :
+                serverStatus === 'EXCUSED' ? 'EXCUSED' :
+                'ABSENT';
             newAttendanceData[student.id] = {
                 studentId: student.id,
-                present: existingAttendance ? existingAttendance.status !== 'ABSENT' : false,
-                status: existingAttendance ? (existingAttendance.status === 'LATE' ? 'LATE' : 'ON_TIME') : 'ON_TIME',
+                present,
+                status,
                 notes: existingAttendance?.notes || '',
                 checkInTime: formatTime(existingAttendance?.checkInTime),
                 isExisting: !!existingAttendance,
@@ -316,9 +325,10 @@ export const AttendancePage: React.FC = () => {
                 checkInTime: field === 'present' && value
                     ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
                     : prev[studentId]?.checkInTime,
-                // Auto-set status based on config lateThreshold
-                status: field === 'present' && value
-                    ? (isLate ? 'LATE' : 'ON_TIME')
+                // Auto-set status based on config lateThreshold. Unchecking "present" resets
+                // status to ABSENT — EXCUSED must be chosen explicitly via the status select.
+                status: field === 'present'
+                    ? (value ? (isLate ? 'LATE' : 'ON_TIME') : 'ABSENT')
                     : (field === 'status' ? value : prev[studentId]?.status),
                 // Manual checkbox toggle is not a QR scan — the new checkInTime it
                 // sets above must stay display-only and not reach the backend.
@@ -331,16 +341,16 @@ export const AttendancePage: React.FC = () => {
         });
     };
 
-    // One-tap status setter for the mobile card buttons — sets present + status
-    // together instead of the desktop table's two-step checkbox+select flow.
-    const setStudentStatus = (studentId: number, target: 'ON_TIME' | 'LATE' | 'ABSENT') => {
+    // One-tap status setter for the mobile card buttons and the desktop status select —
+    // sets present + status together in one shot (present = true only for ON_TIME/LATE).
+    const setStudentStatus = (studentId: number, target: 'ON_TIME' | 'LATE' | 'ABSENT' | 'EXCUSED') => {
         setAttendanceData(prev => {
             const now = new Date();
-            const present = target !== 'ABSENT';
+            const present = target === 'ON_TIME' || target === 'LATE';
             const updated: AttendanceRecord = {
                 ...prev[studentId],
                 present,
-                status: present ? target : (prev[studentId]?.status || 'ON_TIME'),
+                status: target,
                 checkInTime: present
                     ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
                     : prev[studentId]?.checkInTime,
@@ -376,7 +386,7 @@ export const AttendancePage: React.FC = () => {
                 // the config changed after this tab was loaded (see loadAttendanceConfig).
                 // Manual status overrides (checkbox/dropdown, no QR scan involved) are sent as-is.
                 status: !record.present
-                    ? 'ABSENT' as const
+                    ? (record.status === 'EXCUSED' ? 'EXCUSED' as const : 'ABSENT' as const)
                     : record.isQrScanned
                         ? 'PRESENT' as const
                         : (record.status === 'LATE' ? 'LATE' as const : 'PRESENT' as const),
@@ -399,7 +409,8 @@ export const AttendancePage: React.FC = () => {
             // Save class attendance summary
             const presentCount = filteredStudents.filter(s => attendanceData[s.id]?.present).length;
             const lateCount = filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length;
-            const absentCount = filteredStudents.filter(s => !attendanceData[s.id]?.present).length;
+            const excusedCount = filteredStudents.filter(s => !attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'EXCUSED').length;
+            const absentCount = filteredStudents.filter(s => !attendanceData[s.id]?.present && attendanceData[s.id]?.status !== 'EXCUSED').length;
 
             await attendanceService.saveClassAttendanceSummary({
                 classId: selectedClass,
@@ -408,6 +419,7 @@ export const AttendancePage: React.FC = () => {
                 presentCount,
                 lateCount,
                 absentCount,
+                excusedCount,
                 notes: summaryNotes,
             });
 
@@ -578,6 +590,7 @@ export const AttendancePage: React.FC = () => {
     };
 
     const getAttendanceStatusColor = (present: boolean, status: string) => {
+        if (status === 'EXCUSED') return 'bg-blue-50 text-blue-700 border-blue-200';
         if (!present) return 'bg-red-50 text-red-700 border-red-200';
         if (status === 'LATE') return 'bg-yellow-50 text-yellow-700 border-yellow-200';
         return 'bg-green-50 text-green-700 border-green-200';
@@ -758,23 +771,28 @@ export const AttendancePage: React.FC = () => {
                                     <span className="text-yellow-700">
                     Đi muộn: {filteredStudents.filter(s => attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'LATE').length}
                   </span>
+                                    <span className="text-blue-700">
+                    Có phép: {filteredStudents.filter(s => !attendanceData[s.id]?.present && attendanceData[s.id]?.status === 'EXCUSED').length}
+                  </span>
                                 </div>
 
                                 {/* Mobile: card list with big tap-friendly status buttons */}
                                 <div className="md:hidden space-y-2">
                                     {filteredStudents.map((student, index) => {
                                         const record = attendanceData[student.id] || {
-                                            present: true,
-                                            status: 'ON_TIME',
+                                            present: false,
+                                            status: 'ABSENT',
                                             notes: ''
                                         };
-                                        const isAbsent = !record.present;
+                                        const isExcused = !record.present && record.status === 'EXCUSED';
+                                        const isAbsent = !record.present && !isExcused;
 
                                         return (
                                             <div
                                                 key={student.id}
                                                 className={`border rounded-lg p-3 shadow-sm ${
                                                     isAbsent ? 'bg-red-50 border-red-200' :
+                                                    isExcused ? 'bg-blue-50 border-blue-200' :
                                                     record.isExisting ? 'bg-blue-50/40 border-blue-200' : 'bg-white'
                                                 }`}
                                             >
@@ -790,7 +808,7 @@ export const AttendancePage: React.FC = () => {
                                                         {record.checkInTime ? record.checkInTime : record.isExisting ? 'đã lưu' : ''}
                                                     </span>
                                                 </div>
-                                                <div className="mt-2 grid grid-cols-3 gap-2">
+                                                <div className="mt-2 grid grid-cols-4 gap-2">
                                                     <button
                                                         type="button"
                                                         disabled={isUser}
@@ -827,6 +845,18 @@ export const AttendancePage: React.FC = () => {
                                                     >
                                                         Vắng
                                                     </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isUser}
+                                                        onClick={() => setStudentStatus(student.id, 'EXCUSED')}
+                                                        className={`min-h-[44px] rounded-lg text-sm font-medium border transition-colors ${
+                                                            isExcused
+                                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                                : 'bg-white text-gray-700 border-gray-300'
+                                                        } ${isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                    >
+                                                        Có phép
+                                                    </button>
                                                 </div>
                                                 <input
                                                     type="text"
@@ -859,17 +889,19 @@ export const AttendancePage: React.FC = () => {
                                         <tbody>
                                         {filteredStudents.map((student, index) => {
                                             const record = attendanceData[student.id] || {
-                                                present: true,
-                                                status: 'ON_TIME',
+                                                present: false,
+                                                status: 'ABSENT',
                                                 notes: ''
                                             };
-                                            const isAbsent = !record.present;
+                                            const isExcused = !record.present && record.status === 'EXCUSED';
+                                            const isAbsent = !record.present && !isExcused;
 
                                             return (
                                                 <tr
                                                     key={student.id}
                                                     className={`border-b hover:bg-gray-50 transition-colors ${
                                                         isAbsent ? 'bg-red-50 opacity-75' :
+                                                        isExcused ? 'bg-blue-50/40' :
                                                         record.isExisting ? 'bg-blue-50/30' : ''
                                                     }`}
                                                 >
@@ -900,16 +932,17 @@ export const AttendancePage: React.FC = () => {
                                                     </td>
                                                     <td className="p-3">
                                                         <select
-                                                            value={record.present ? record.status : 'ABSENT'}
-                                                            onChange={(e) => handleAttendanceChange(student.id, 'status', e.target.value)}
-                                                            disabled={!record.present || isUser}
+                                                            value={record.status}
+                                                            onChange={(e) => setStudentStatus(student.id, e.target.value as 'ON_TIME' | 'LATE' | 'ABSENT' | 'EXCUSED')}
+                                                            disabled={isUser}
                                                             className={`w-full px-2 py-1 text-sm rounded border ${
                                                                 getAttendanceStatusColor(record.present, record.status)
-                                                            } ${!record.present || isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                            } ${isUser ? 'opacity-50 cursor-not-allowed' : ''}`}
                                                         >
                                                             <option value="ON_TIME">Đúng giờ</option>
                                                             <option value="LATE">Đi muộn</option>
                                                             <option value="ABSENT">Vắng</option>
+                                                            <option value="EXCUSED">Vắng có phép</option>
                                                         </select>
                                                     </td>
                                                     <td className="p-3">

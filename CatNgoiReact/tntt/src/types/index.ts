@@ -290,6 +290,9 @@ export interface StudentRanking {
   totalSessions: number;
   // Effective absences for the school year (2 excused absences count as 1)
   absentCount: number;
+  // Just the converted portion of absentCount (excused/2 + late/3) — excludes real ABSENT,
+  // which is already implied by totalSessions - attendedSessions.
+  convertedAbsentCount: number;
   rank: number;
 }
 

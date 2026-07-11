@@ -121,9 +121,11 @@ public class ReportServiceImpl implements ReportService {
             int present = (int) attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.PRESENT).count();
             int absent = (int) attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.ABSENT).count();
             int late = (int) attendances.stream().filter(a -> a.getStatus() == AttendanceStatus.LATE).count();
-            
-            double attendanceRate = totalSessions > 0 ? 
-                    ((double) (present + late) / totalSessions) * 100 : 0.0;
+
+            // 3 buổi đi muộn quy đổi = 1 buổi vắng, trừ vào tử số khi tính tỷ lệ chuyên cần
+            int lateConverted = late / 3;
+            double attendanceRate = totalSessions > 0 ?
+                    ((double) (present + late - lateConverted) / totalSessions) * 100 : 0.0;
             
             WeeklyStudentReportDTO dto = WeeklyStudentReportDTO.builder()
                     .stt(stt++)
@@ -631,9 +633,12 @@ public class ReportServiceImpl implements ReportService {
             long total = attendances.size();
             long attended = present + late;
 
-            // 2 excused absences count as 1 effective absence toward the 3-absence cap
-            long effectiveAbsence = absent + excused / 2;
-            double rate = total > 0 ? (attended * 100.0) / total : 0.0;
+            // 2 excused absences = 1 effective absence; 3 late = 1 effective absence
+            long lateConverted = late / 3;
+            long excusedConverted = excused / 2;
+            long convertedAbsence = excusedConverted + lateConverted;
+            long effectiveAbsence = absent + convertedAbsence;
+            double rate = total > 0 ? ((attended - lateConverted) * 100.0) / total : 0.0;
 
             result.add(StudentRankingDTO.builder()
                     .studentId(student.getId())
@@ -645,6 +650,7 @@ public class ReportServiceImpl implements ReportService {
                     .attendedSessions(attended)
                     .totalSessions(total)
                     .absentCount(effectiveAbsence)
+                    .convertedAbsentCount(convertedAbsence)
                     .build());
         }
         return result;

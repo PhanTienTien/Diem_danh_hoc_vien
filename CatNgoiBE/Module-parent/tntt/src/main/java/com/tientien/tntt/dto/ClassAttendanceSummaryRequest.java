@@ -26,5 +26,8 @@ public class ClassAttendanceSummaryRequest {
     @NotNull
     private Integer absentCount;
 
+    @NotNull
+    private Integer excusedCount;
+
     private String notes;
 }

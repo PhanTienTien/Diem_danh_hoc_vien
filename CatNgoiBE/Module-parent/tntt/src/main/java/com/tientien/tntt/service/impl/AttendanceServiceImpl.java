@@ -402,6 +402,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                 summary.setPresentCount(request.getPresentCount());
                 summary.setLateCount(request.getLateCount());
                 summary.setAbsentCount(request.getAbsentCount());
+                summary.setExcusedCount(request.getExcusedCount());
                 summary.setNotes(request.getNotes());
                 summary.setUpdatedBy(recordedBy);
                 log.info("Updating existing class attendance summary for class {} on date {}", classEntity.getClassName(), request.getAttendanceDate());
@@ -414,6 +415,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                         .presentCount(request.getPresentCount())
                         .lateCount(request.getLateCount())
                         .absentCount(request.getAbsentCount())
+                        .excusedCount(request.getExcusedCount())
                         .notes(request.getNotes())
                         .createdBy(recordedBy)
                         .build();

@@ -23,5 +23,9 @@ public class StudentRankingDTO {
     // per org policy of a 3-absence cap). Drives ranking/eligibility for both the
     // top-attendance and needs-improvement lists — see ReportServiceImpl.buildRankingData.
     private Long absentCount;
+    // Just the converted portion of absentCount (EXCUSED/2 + LATE/3) — excludes real ABSENT,
+    // which the UI already implies via totalSessions - attendedSessions. Display-only; ranking
+    // and the 3-absence cap still use the full absentCount above.
+    private Long convertedAbsentCount;
     private Integer rank;
 }
